@@ -30,7 +30,7 @@ LIB = Path(__file__).with_name("lib")
 MODEL = ROOT / "models" / "turbo"
 GPU = ROOT / "gpu"
 LOCK = json.loads(Path(__file__).with_name("components_lock.json").read_text(encoding="utf-8"))
-USER_AGENT = "Fita (https://github.com/rajadomesmo/fita)"
+USER_AGENT = "Fita (https://github.com/lucanth/fita)"
 FFMPEG_ASSET = re.compile(r"^ffmpeg-n(\d+(?:\.\d+)*)-latest-win64-gpl-shared-[\d.]+\.zip$")
 
 BUNDLES = {"base": ["ffmpeg", "ytdlp", "exiftool"]}

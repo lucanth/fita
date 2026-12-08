@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rajadomesmo/fita/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%2F11-76E5BA?style=for-the-badge&logo=windows&logoColor=0A1317&labelColor=111E23"></a>
+  <a href="https://github.com/lucanth/fita/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2010%2F11-76E5BA?style=for-the-badge&logo=windows&logoColor=0A1317&labelColor=111E23"></a>
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-76E5BA?style=for-the-badge&labelColor=111E23">
 </p>
 
@@ -30,7 +30,7 @@ The interface is available in **English, Portuguese and Spanish** (flag button a
 
 ## Download
 
-Get it from the [latest release](https://github.com/rajadomesmo/fita/releases/latest) — two ways:
+Get it from the [latest release](https://github.com/lucanth/fita/releases/latest) — two ways:
 
 - **`Fita-Setup-X.Y.Z.exe`** (about 18 MB) — the installer. It installs Fita for your user only (no administrator rights) in `%LOCALAPPDATA%\Programs\Fita`, adds a Start-menu shortcut and an entry in *Installed apps* with an uninstaller.
 - **`Fita-vX.Y.Z-win64.zip`** — portable: extract anywhere (Desktop, a USB drive…) and open `Fita.exe`.
@@ -101,7 +101,7 @@ Downloads are written to a staging folder and moved into place only when complet
 Fita is Python (a pywebview/WebView2 window with an HTML/CSS interface) plus a tiny C# launcher and installer.
 
 ```powershell
-git clone https://github.com/rajadomesmo/fita.git
+git clone https://github.com/lucanth/fita.git
 cd fita
 ```
 

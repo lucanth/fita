@@ -97,11 +97,11 @@ static class Setup
         {
             key.SetValue("DisplayName", "Fita");
             key.SetValue("DisplayVersion", Version);
-            key.SetValue("Publisher", "rajadomesmo");
+            key.SetValue("Publisher", "lucanth");
             key.SetValue("InstallLocation", dir);
             key.SetValue("DisplayIcon", Path.Combine(dir, "Fita.exe"));
             key.SetValue("UninstallString", "\"" + Path.Combine(dir, "Uninstall.exe") + "\"");
-            key.SetValue("URLInfoAbout", "https://github.com/rajadomesmo/fita");
+            key.SetValue("URLInfoAbout", "https://github.com/lucanth/fita");
             key.SetValue("NoModify", 1, RegistryValueKind.DWord);
             key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         }

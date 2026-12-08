@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/rajadomesmo/fita/releases/latest"><img alt="Baixar para Windows" src="https://img.shields.io/badge/Baixar-Windows%2010%2F11-76E5BA?style=for-the-badge&logo=windows&logoColor=0A1317&labelColor=111E23"></a>
+  <a href="https://github.com/lucanth/fita/releases/latest"><img alt="Baixar para Windows" src="https://img.shields.io/badge/Baixar-Windows%2010%2F11-76E5BA?style=for-the-badge&logo=windows&logoColor=0A1317&labelColor=111E23"></a>
   <img alt="Licença: MIT" src="https://img.shields.io/badge/Licen%C3%A7a-MIT-76E5BA?style=for-the-badge&labelColor=111E23">
 </p>
 
@@ -30,7 +30,7 @@ A interface está em **português, inglês e espanhol** (troque no rodapé da ba
 
 ## Baixar
 
-Pegue na [última versão](https://github.com/rajadomesmo/fita/releases/latest), de duas formas:
+Pegue na [última versão](https://github.com/lucanth/fita/releases/latest), de duas formas:
 
 - **`Fita-Setup-X.Y.Z.exe`** (cerca de 18 MB) — o instalador. Instala só para o seu usuário (sem pedir administrador) em `%LOCALAPPDATA%\Programs\Fita`, cria atalho no menu Iniciar e uma entrada em *Aplicativos instalados* com desinstalador.
 - **`Fita-vX.Y.Z-win64.zip`** — portátil: extraia onde quiser (Desktop, pendrive…) e abra o `Fita.exe`.
@@ -101,7 +101,7 @@ Os downloads vão para uma pasta temporária e só entram no lugar quando termin
 O Fita é Python (janela pywebview/WebView2 com interface em HTML/CSS) mais um lançador e um instalador pequenos em C#.
 
 ```powershell
-git clone https://github.com/rajadomesmo/fita.git
+git clone https://github.com/lucanth/fita.git
 cd fita
 ```
 
