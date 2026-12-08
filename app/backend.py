@@ -341,17 +341,19 @@ def video_args(compression, info, bitrate_k=None):
                 "-svtav1-params", "enable-overlays=1:scd=1"]
         args += ["-b:v", f"{bitrate_k}k"] if bitrate_k else ["-crf", str(quality)]
         return args
-    args = ["-c:v", codec, "-preset", "p7", "-tune", "hq", "-multipass", "fullres", "-rc-lookahead", "32",
-            "-spatial-aq", "1", "-temporal-aq", "1", "-bf", "3", "-b_ref_mode", "middle"]
+    if bitrate_k:
+        # Size target: constant bitrate lands on the target; the 2-pass "fullres" mode only slows it down.
+        args = ["-c:v", codec, "-preset", "p5", "-tune", "hq", "-multipass", "qres", "-rc-lookahead", "32",
+                "-spatial-aq", "1", "-bf", "3", "-b_ref_mode", "middle",
+                "-rc", "cbr", "-b:v", f"{bitrate_k}k", "-maxrate", f"{bitrate_k}k", "-bufsize", f"{bitrate_k * 2}k"]
+    else:
+        args = ["-c:v", codec, "-preset", "p7", "-tune", "hq", "-multipass", "fullres", "-rc-lookahead", "32",
+                "-spatial-aq", "1", "-temporal-aq", "1", "-bf", "3", "-b_ref_mode", "middle",
+                "-rc", "vbr", "-cq", str(quality), "-b:v", "0"]
     if codec == "hevc_nvenc":
         args += ["-tag:v", "hvc1", "-pix_fmt", "p010le" if high_depth(info) else "yuv420p"]
     else:
         args += ["-pix_fmt", "yuv420p", "-profile:v", "high"]
-    if bitrate_k:
-        args += ["-rc", "vbr", "-b:v", f"{bitrate_k}k", "-maxrate", f"{int(bitrate_k * 1.6)}k",
-                 "-bufsize", f"{bitrate_k * 2}k"]
-    else:
-        args += ["-rc", "vbr", "-cq", str(quality), "-b:v", "0"]
     return args
 
 
@@ -359,11 +361,18 @@ def high_depth(info):
     return any(mark in info.pix_fmt for mark in ("10", "12", "16"))
 
 
-def audio_plan(info):
-    """Return ffmpeg audio args, estimated audio bitrate (kbps) and a description."""
+def audio_plan(info, rate_k=None):
+    """Return ffmpeg audio args, estimated audio bitrate (kbps) and a description.
+
+    rate_k forces every track to AAC at that bitrate (used when the audio alone eats the size target).
+    """
     args, total, copied, encoded = [], 0, 0, 0
     for index, (name, rate, _) in enumerate(info.audio):
-        if name in MP4_AUDIO:
+        if rate_k:
+            args += [f"-c:a:{index}", "aac", f"-b:a:{index}", f"{rate_k}k"]
+            total += rate_k
+            encoded += 1
+        elif name in MP4_AUDIO:
             args += [f"-c:a:{index}", "copy"]
             total += (rate or 192_000) / 1000
             copied += 1
@@ -374,7 +383,7 @@ def audio_plan(info):
     if not info.audio:
         text = tr("sem faixa de áudio")
     elif encoded:
-        text = tr("áudio convertido para AAC {AAC_RATE} kbps (perda inaudível)", AAC_RATE=AAC_RATE)
+        text = tr("áudio convertido para AAC {AAC_RATE} kbps (perda inaudível)", AAC_RATE=rate_k or AAC_RATE)
         if copied:
             text += tr("; {copied} faixa(s) copiada(s) sem perda", copied=copied)
     else:
@@ -404,6 +413,28 @@ def target_bitrate(compression, info, audio_k):
         minimum = (150 + audio_k) * info.duration * 1000 / 8 / 0.97 / 1024 / 1024
         raise RuntimeError(tr("Tamanho final pequeno demais para este vídeo. Mínimo aceitável: {minimum:.0f} MB.", minimum=minimum))
     return video_k
+
+
+COPYABLE_VIDEO = {"h264", "hevc", "av1", "vp9", "mpeg4"}
+
+
+def target_plan(compression, info):
+    """Decide audio, video bitrate and whether the video can be copied for a size target.
+
+    Returns (audio_args, audio_k, audio_text, bitrate_k, copy_video). bitrate_k is None without a target.
+    """
+    audio_args, audio_k, audio_text = audio_plan(info)
+    if not compression.target_mb:
+        return audio_args, audio_k, audio_text, None, False
+    if info.duration <= 0:
+        raise RuntimeError(tr("Duração desconhecida; use o modo por nível de qualidade."))
+    total_k = compression.target_mb * 1024 * 1024 * 8 / 1000 * 0.97 / info.duration
+    if info.audio and audio_k > 96 * len(info.audio) and audio_k > total_k * 0.15:
+        audio_args, audio_k, audio_text = audio_plan(info, rate_k=96)
+    source_video_k = max(info.size * 8 / 1000 / info.duration - sum((r or 0) for _, r, _ in info.audio) / 1000, 0)
+    if source_video_k and source_video_k + audio_k <= total_k and info.video_codec in COPYABLE_VIDEO:
+        return audio_args, audio_k, audio_text, None, True
+    return audio_args, audio_k, audio_text, target_bitrate(compression, info, audio_k), False
 
 
 def measure_vmaf(encoded, reference, stop, *, start=None, length=None, progress=None, duration=0.0,
@@ -454,23 +485,37 @@ def compress_job(job, options, stop, emit):
     if not info or info.kind != "video":
         raise RuntimeError(tr("O arquivo não tem faixa de vídeo."))
     job.target.parent.mkdir(parents=True, exist_ok=True)
-    audio_args, audio_k, audio_text = audio_plan(info)
+    audio_args, audio_k, audio_text, bitrate, copy_video = target_plan(compression, info)
     subtitle_args, subs_kept, subs_dropped = subtitle_plan(info)
-    bitrate = target_bitrate(compression, info, audio_k)
     share = 0.8 if compression.measure else 1.0
+    target_bytes = compression.target_mb * 1024 * 1024 if compression.target_mb else None
+    warning = ""
 
     def encode_progress(value):
         emit(job, "progress", value * share)
 
-    with tempfile.TemporaryDirectory(prefix=".fita-", dir=job.target.parent) as staging:
-        draft = Path(staging) / job.target.name
+    def encode(draft, rate_k):
+        video = ["-c:v", "copy"] if copy_video else video_args(compression, info, rate_k)
         run_ffmpeg([
             "-i", str(job.source), "-map", "0:v:0", "-map", "0:a?", *subtitle_args, "-dn",
             "-map_metadata", "0", "-map_chapters", "0",
-            "-fps_mode", "passthrough", *video_args(compression, info, bitrate), *audio_args,
+            "-fps_mode", "passthrough", *video, *audio_args,
             "-movflags", "+faststart", str(draft),
         ], stop, progress=encode_progress, duration=info.duration)
-        new_size = draft.stat().st_size
+        return draft.stat().st_size
+
+    with tempfile.TemporaryDirectory(prefix=".fita-", dir=job.target.parent) as staging:
+        draft = Path(staging) / job.target.name
+        new_size = encode(draft, bitrate)
+        if target_bytes and new_size > target_bytes and bitrate:
+            # Overshot the target: redo once with the bitrate scaled down by the overshoot (at least 7% less).
+            draft.unlink()
+            bitrate = int(bitrate * min(0.93, target_bytes / new_size * 0.97))
+            emit(job, "stage", tr("Passou do tamanho alvo; refazendo com bitrate menor…"))
+            new_size = encode(draft, bitrate)
+        if target_bytes and new_size > target_bytes:
+            warning = tr("ATENÇÃO: passou do alvo ({human_size} > {target_mb:g} MB). ", human_size=human_size(new_size),
+                         target_mb=compression.target_mb)
         if new_size >= info.size:
             return (tr("Sem ganho: o resultado teria {human_size} e o original tem {human_size2}. O vídeo já está bem comprimido; nada foi salvo.", human_size=human_size(new_size), human_size2=human_size(info.size)))
         quality = None
@@ -487,12 +532,14 @@ def compress_job(job, options, stop, emit):
     saved = 1 - new_size / info.size
     summary = f"{human_size(info.size)} → {human_size(new_size)} (−{saved:.0%})"
     lost = loss_report(info, compression, audio_text, subs_kept, subs_dropped)
+    if copy_video:
+        lost.insert(0, tr("vídeo copiado sem recompressão (já cabia no alvo)"))
     if quality:
         mean, worst = quality
         verdict = tr("VMAF {mean:.1f}/100, {vmaf_verdict} (pior quadro {worst:.0f})", mean=mean, vmaf_verdict=vmaf_verdict(mean), worst=worst).replace(".", ",")
     else:
         verdict = tr("perda não medida")
-    message = f"{summary} · {verdict} · " + " · ".join(lost)
+    message = warning + f"{summary} · {verdict} · " + " · ".join(lost)
     mode = tr("alvo {target_mb:g} MB", target_mb=compression.target_mb) if compression.target_mb else LEVELS[compression.level][0]
     write_report(job.target.parent, f"{datetime.now():%d/%m/%Y %H:%M} · {job.source.name} · "
                                     f"{CODECS[compression.codec][0]} · {mode} · {message}")
@@ -507,8 +554,11 @@ def estimate(source, compression, stop, progress=None):
     duration = info.duration
     if duration <= 0:
         raise RuntimeError(tr("Duração desconhecida."))
-    _, audio_k, _ = audio_plan(info)
-    bitrate = target_bitrate(compression, info, audio_k)
+    _, audio_k, _, bitrate, copy_video = target_plan(compression, info)
+    if copy_video:
+        original_audio = sum((rate or 0) for _, rate, _ in info.audio) / 8 * duration
+        return {"original": info.size, "size": info.size - original_audio + audio_k * 1000 / 8 * duration,
+                "vmaf": None, "duration": duration}
     if duration <= 20:
         samples = [(0.0, duration)]
     else:
