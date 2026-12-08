@@ -3,6 +3,7 @@ import ctypes
 from pathlib import Path
 import tkinter as tk
 from tkinter import font as tkfont, ttk
+from i18n import tr
 
 BG = "#0A1317"
 SIDEBAR = "#060D10"
@@ -196,6 +197,98 @@ class GlassCard(tk.Canvas):
         self.tag_lower("glass")
 
 
+def _rgb(color):
+    value = int(color[1:], 16)
+    return (value >> 16) & 255, (value >> 8) & 255, value & 255
+
+
+class GlassTile(GlassCard):
+    """Inner block with a "liquid glass" look: soft drop shadow, a lit bevel that fades down, a curved
+    specular highlight on top and a rim that is bright at the top-left and fades to the bottom-right.
+    Active tiles get a mint glow and rim. Rendered once per size/state with Pillow (blurs at 1/4 size)."""
+
+    RADIUS = 12
+    INSET = 6
+
+    def __init__(self, parent, expand=False, fill=RAISED, back=None, active=False):
+        self.active = active
+        super().__init__(parent, expand=expand, fill=fill, back=back)
+
+    def set_active(self, active):
+        if active != self.active:
+            self.active = active
+            self.size = None
+            self.paint()
+
+    def paint(self):
+        self.pending = None
+        width, height = self.winfo_width(), self.winfo_height()
+        if width < 8 or height < 8 or (width, height) == self.size:
+            return
+        self.size = (width, height)
+        from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageTk
+        s = 2
+        w, h, r = width * s, height * s, self.RADIUS * s
+        body = (s, 0, w - s - 1, h - 2 * s - 1)  # leave room for the shadow below
+
+        def soft(mask, radius):
+            # Blur at a quarter of the size: same look, a fraction of the cost on large tiles.
+            small = mask.resize((max(1, w // 4), max(1, h // 4)), Image.BILINEAR)
+            return small.filter(ImageFilter.GaussianBlur(radius / 4)).resize((w, h), Image.BILINEAR)
+
+        image = Image.new("RGBA", (w, h), _rgb(self.back) + (255,))
+        shadow = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(shadow).rounded_rectangle((2 * s, 3 * s, w - 2 * s, h - 1), radius=r, fill=120)
+        image.paste((0, 0, 0, 255), mask=soft(shadow, 5 * s))
+
+        shape = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(shape).rounded_rectangle(body, radius=r, fill=255)
+        # Glass body: a touch lighter at the top, settling to the fill colour.
+        top, base = _rgb(mix(self.fill, "#FFFFFF", 0.07)), _rgb(self.fill)
+        ramp = Image.linear_gradient("L").resize((1, h)).resize((w, h))
+        fill = Image.composite(Image.new("RGB", (w, h), base), Image.new("RGB", (w, h), top),
+                               ramp.point(lambda v: min(255, v * 3)))
+        image.paste(fill, mask=shape)
+
+        if self.active:  # mint light pooling at the left edge
+            glow = Image.new("L", (w, h), 0)
+            ImageDraw.Draw(glow).ellipse((-w // 6, -h // 2, w // 5, h + h // 2), fill=95)
+            image.paste(_rgb(ACCENT), mask=ImageChops.multiply(soft(glow, 14 * s), shape))
+
+        # Specular highlight: a thin curved band of light just under the top edge.
+        spec = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(spec).ellipse((body[0] + w // 10, -4 * s, body[2] - w // 10, 9 * s), fill=110)
+        image.paste((255, 255, 255), mask=ImageChops.multiply(soft(spec, 4 * s), shape))
+
+        # Rim: bright at the top-left, fading to almost nothing at the bottom-right.
+        rim = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(rim).rounded_rectangle(body, radius=r, outline=255, width=s + 1)
+        down = Image.linear_gradient("L").resize((w, h))                 # 0 top -> 255 bottom
+        across = Image.linear_gradient("L").rotate(90).resize((w, h))     # 0 left -> 255 right
+        diagonal = Image.blend(down, across, 0.35)                         # mostly vertical, a bit diagonal
+        high, low = (230, 30) if self.active else (175, 12)
+        rim = ImageChops.multiply(rim, diagonal.point(lambda v: high - (high - low) * min(255, v * 1.6) // 255))
+        image.paste(_rgb(ACCENT if self.active else "#E8FBF4"), mask=rim)
+
+        # Inner shade along the bottom edge gives the glass some thickness.
+        shade = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(shade).rectangle((0, body[3] - 4 * s, w, h), fill=45)
+        image.paste((0, 0, 0), mask=ImageChops.multiply(soft(shade, 3 * s), shape))
+
+        self.image = ImageTk.PhotoImage(image.resize((width, height), Image.LANCZOS))
+        self.delete("glass")
+        self.create_image(0, 0, image=self.image, anchor="nw", tags="glass")
+        self.tag_lower("glass")
+
+
+def tile(parent, expand=False, fill=RAISED, padx=12, pady=8, active=False, **pack):
+    """Pack a GlassTile and return (tile, content frame)."""
+    shell = GlassTile(parent, expand=expand, fill=fill, active=active)
+    shell.pack(fill="both" if expand else "x", expand=expand, **pack)
+    shell.inner.configure(padx=padx, pady=pady)
+    return shell, shell.inner
+
+
 def card(parent, title=None, aside=None, expand=False, pady=(0, 12)):
     shell = GlassCard(parent, expand=expand)
     shell.pack(fill="both" if expand else "x", expand=expand, pady=pady)
@@ -267,13 +360,14 @@ class Segmented(tk.Frame):
         self.paint()
 
 
-class FileList(tk.Frame):
-    """Treeview with an auto-hiding scrollbar and an empty-state drop hint."""
+class FileList(GlassTile):
+    """Treeview with an auto-hiding scrollbar and an empty-state drop hint, inside a liquid-glass tile."""
 
     def __init__(self, parent, columns, empty, height=8, on_click=None):
-        super().__init__(parent, bg=BG, highlightthickness=1, highlightbackground=LINE)
-        self.scrollbar = ttk.Scrollbar(self, orient="vertical", style="Fita.Vertical.TScrollbar")
-        self.tree = ttk.Treeview(self, columns=[key for key, *_ in columns[1:]], style="Fita.Treeview",
+        super().__init__(parent, expand=True, fill=BG)
+        box = self.inner
+        self.scrollbar = ttk.Scrollbar(box, orient="vertical", style="Fita.Vertical.TScrollbar")
+        self.tree = ttk.Treeview(box, columns=[key for key, *_ in columns[1:]], style="Fita.Treeview",
                                  selectmode="extended", height=height)
         self.tree.configure(yscrollcommand=self.autohide)
         first = columns[0]
@@ -287,7 +381,7 @@ class FileList(tk.Frame):
             self.tree.tag_configure(tag, foreground=color)
         self.scrollbar.configure(command=self.tree.yview)
         # Empty state replaces the table (no overlay: an overlay left unpainted patches on the heading row).
-        self.empty = tk.Label(self, text=empty, bg=BG, fg=FAINT, font=(FONT, 10), justify="center",
+        self.empty = tk.Label(box, text=empty, bg=BG, fg=FAINT, font=(FONT, 10), justify="center",
                               cursor="hand2" if on_click else "", height=max(4, int(height * 1.6)))
         if on_click:
             self.empty.bind("<Button-1>", lambda _: on_click())
@@ -320,7 +414,7 @@ def enable_drop(widget, on_files, on_text=None):
         return
     from tkinterdnd2 import DND_FILES, DND_TEXT
 
-    banner = tk.Label(widget, text="Solte para adicionar", bg=ACCENT, fg=DARK, font=(FONT, 10, "bold"), pady=7)
+    banner = tk.Label(widget, text=tr("Solte para adicionar"), bg=ACCENT, fg=DARK, font=(FONT, 10, "bold"), pady=7)
     state = {"hide": None}
 
     def entered(event):

@@ -19,6 +19,7 @@ import metadata
 import ui_kit
 from ui_kit import (ACCENT, BG, DARK, ERROR, FAINT, LINE, MUTED, PANEL, RAISED, TEXT, FileList, Segmented,
                     button, card, check, combo, desktop_folder, downloads_folder, enable_drop, entry, patterns, text)
+from i18n import tr
 
 
 def reveal(path):
@@ -57,7 +58,7 @@ class Page(tk.Frame):
 
     def folder_row(self, parent, variable, bg=PANEL):
         row = tk.Frame(parent, bg=bg)
-        text(row, "Salvar em", 9, color=MUTED, bg=bg).pack(side="left", padx=(0, 8))
+        text(row, tr("Salvar em"), 9, color=MUTED, bg=bg).pack(side="left", padx=(0, 8))
         entry(row, variable).pack(side="left", fill="x", expand=True, ipady=5, padx=(0, 8))
 
         def choose():
@@ -65,8 +66,8 @@ class Page(tk.Frame):
             if selected:
                 variable.set(selected)
 
-        button(row, "Escolher", choose, small=True).pack(side="left")
-        button(row, "Abrir", lambda: self.open_folder(variable), small=True).pack(side="left", padx=(6, 0))
+        button(row, tr("Escolher"), choose, small=True).pack(side="left")
+        button(row, tr("Abrir"), lambda: self.open_folder(variable), small=True).pack(side="left", padx=(6, 0))
         return row
 
     def open_folder(self, variable):
@@ -74,7 +75,7 @@ class Page(tk.Frame):
         if folder.is_dir():
             os.startfile(folder)
         else:
-            messagebox.showinfo("Fita", "A pasta ainda não existe. Ela é criada no primeiro resultado.", parent=self.root)
+            messagebox.showinfo("Fita", tr("A pasta ainda não existe. Ela é criada no primeiro resultado."), parent=self.root)
 
 
 # ---------------------------------------------------------------- download
@@ -83,8 +84,8 @@ SITES = {"youtube.com": "YouTube", "youtu.be": "YouTube", "instagram.com": "Inst
          "fb.watch": "Facebook", "x.com": "X", "twitter.com": "X", "tiktok.com": "TikTok", "vimeo.com": "Vimeo",
          "threads.net": "Threads", "threads.com": "Threads", "reddit.com": "Reddit", "pinterest.com": "Pinterest",
          "twitch.tv": "Twitch", "soundcloud.com": "SoundCloud", "kwai.com": "Kwai", "dailymotion.com": "Dailymotion"}
-PLACEHOLDER = ("Cole links ou qualquer texto com links (lista, mensagem, abas copiadas): o Fita separa só os links. "
-               "YouTube, Instagram (reels, fotos e carrosséis), Facebook, X, TikTok e outros.")
+PLACEHOLDER = (tr("Cole links ou qualquer texto com links (lista, mensagem, abas copiadas): o Fita separa só os links. "
+               "YouTube, Instagram (reels, fotos e carrosséis), Facebook, X, TikTok e outros."))
 
 
 def site_name(url):
@@ -92,14 +93,14 @@ def site_name(url):
     for domain, name in SITES.items():
         if host == domain or host.endswith("." + domain):
             return name
-    return host or "Link"
+    return host or tr("Link")
 
 
 class DownloadPage(Page):
     WORKERS = 2
 
     def __init__(self, app):
-        super().__init__(app, "Baixar", "Vídeos e áudios de links públicos, direto no seu PC, sem site e sem anúncio.")
+        super().__init__(app, tr("Baixar"), tr("Vídeos e áudios de links públicos, direto no seu PC, sem site e sem anúncio."))
         self.mode = tk.StringVar(value="auto")
         self.quality = tk.StringVar(value=downloader.QUALITIES["best"])
         self.audio_format = tk.StringVar(value=downloader.AUDIO_FORMATS["mp3"])
@@ -107,7 +108,7 @@ class DownloadPage(Page):
         self.playlist = tk.BooleanVar(value=False)
         self.folder = tk.StringVar(value=str(downloads_folder() / "Fita"))
         self.summary = tk.StringVar(value="")
-        self.tool = tk.StringVar(value="Baixador: verificando versão…")
+        self.tool = tk.StringVar(value=tr("Baixador: verificando versão…"))
         self.items = {}
         self.pending = deque()
         self.lock = Lock()
@@ -122,8 +123,7 @@ class DownloadPage(Page):
         links = card(self.body)
         top = tk.Frame(links, bg=PANEL)
         top.pack(fill="x")
-        box = tk.Frame(top, bg=BG, highlightthickness=1, highlightbackground=LINE)
-        box.pack(side="left", fill="both", expand=True)
+        _, box = ui_kit.tile(top, expand=True, fill=BG, padx=0, pady=0, side="left")
         self.links = tk.Text(box, height=3, bg=BG, fg=TEXT, insertbackground=TEXT, relief="flat", wrap="word",
                              font=(ui_kit.FONT, 10), padx=10, pady=8, highlightthickness=0, undo=True)
         self.links.pack(fill="both", expand=True)
@@ -133,49 +133,49 @@ class DownloadPage(Page):
         self.links.bind("<Control-Return>", lambda _: (self.start(), "break")[1])
         side = tk.Frame(top, bg=PANEL)
         side.pack(side="left", fill="y", padx=(10, 0))
-        self.download_button = button(side, "Baixar", self.start, primary=True)
+        self.download_button = button(side, tr("Baixar"), self.start, primary=True)
         self.download_button.configure(font=(ui_kit.FONT, 10, "bold"))
         self.download_button.pack(fill="x")
-        button(side, "Colar link", self.paste, small=True).pack(fill="x", pady=(6, 0))
+        button(side, tr("Colar link"), self.paste, small=True).pack(fill="x", pady=(6, 0))
         self.links_changed()
 
         options = tk.Frame(links, bg=PANEL)
         options.pack(fill="x", pady=(12, 0))
         Segmented(options, self.mode, downloader.MODES).pack(side="left")
-        self.quality_label = text(options, "Qualidade", 9, color=MUTED, bg=PANEL)
+        self.quality_label = text(options, tr("Qualidade"), 9, color=MUTED, bg=PANEL)
         self.quality_label.pack(side="left", padx=(18, 6))
         self.quality_box = combo(options, self.quality, list(downloader.QUALITIES.values()), 17)
         self.quality_box.pack(side="left")
-        self.audio_label = text(options, "Formato", 9, color=MUTED, bg=PANEL)
+        self.audio_label = text(options, tr("Formato"), 9, color=MUTED, bg=PANEL)
         self.audio_label.pack(side="left", padx=(14, 6))
         self.audio_box = combo(options, self.audio_format, list(downloader.AUDIO_FORMATS.values()), 13)
         self.audio_box.pack(side="left")
         extra = tk.Frame(links, bg=PANEL)
         extra.pack(fill="x", pady=(10, 0))
-        self.compat_check = check(extra, "MP4 compatível (H.264): abre em celular, WhatsApp e editores; "
-                                         "acima de 1080p o YouTube só oferece outros codecs", self.compatible)
+        self.compat_check = check(extra, tr("MP4 compatível (H.264): abre em celular, WhatsApp e editores; "
+                                         "acima de 1080p o YouTube só oferece outros codecs"), self.compatible)
         self.compat_check.pack(side="left")
-        check(extra, "Baixar playlist inteira", self.playlist).pack(side="right")
+        check(extra, tr("Baixar playlist inteira"), self.playlist).pack(side="right")
 
-        queue = card(self.body, "Fila", aside=self.summary, expand=True)
-        self.list = FileList(queue, [("#0", "Título", 320), ("site", "Site", 100, "w"), ("state", "Estado", 190, "w"),
-                                     ("speed", "Velocidade", 100, "e")],
-                             "Nenhum download ainda.\nCole links acima ou arraste um link do navegador para esta janela.",
+        queue = card(self.body, tr("Fila"), aside=self.summary, expand=True)
+        self.list = FileList(queue, [("#0", tr("Título"), 320), ("site", tr("Site"), 100, "w"), ("state", tr("Estado"), 190, "w"),
+                                     ("speed", tr("Velocidade"), 100, "e")],
+                             tr("Nenhum download ainda.\nCole links acima ou arraste um link do navegador para esta janela."),
                              height=7)
         self.list.pack(fill="both", expand=True)
         self.list.tree.bind("<Double-1>", self.open_item)
         bottom = tk.Frame(queue, bg=PANEL)
         bottom.pack(fill="x", pady=(10, 0))
         self.folder_row(bottom, self.folder).pack(side="left", fill="x", expand=True)
-        button(bottom, "Limpar concluídos", self.clear_done, small=True).pack(side="left", padx=(16, 0))
-        button(bottom, "Cancelar tudo", self.cancel_all, small=True).pack(side="left", padx=(6, 0))
+        button(bottom, tr("Limpar concluídos"), self.clear_done, small=True).pack(side="left", padx=(16, 0))
+        button(bottom, tr("Cancelar tudo"), self.cancel_all, small=True).pack(side="left", padx=(6, 0))
 
         foot = tk.Frame(self.body, bg=BG)
         foot.pack(fill="x")
         text(foot, variable=self.tool, size=9, color=FAINT).pack(side="left")
-        self.update_button = button(foot, "Atualizar baixador", self.update_tool, small=True)
+        self.update_button = button(foot, tr("Atualizar baixador"), self.update_tool, small=True)
         self.update_button.pack(side="right")
-        text(foot, "Se um site parar de funcionar, atualize: os sites mudam com frequência.", 9,
+        text(foot, tr("Se um site parar de funcionar, atualize: os sites mudam com frequência."), 9,
              color=FAINT).pack(side="right", padx=10)
         enable_drop(self, self.drop_files, self.add_text)
 
@@ -194,7 +194,7 @@ class DownloadPage(Page):
         except tk.TclError:
             clip = ""
         if not downloader.extract_urls(clip):
-            messagebox.showinfo("Fita", "A área de transferência não tem nenhum link.", parent=self.root)
+            messagebox.showinfo("Fita", tr("A área de transferência não tem nenhum link."), parent=self.root)
             return
         current = self.links.get("1.0", "end").strip()
         self.links.insert("end", ("\n" if current else "") + clip.strip())
@@ -215,7 +215,7 @@ class DownloadPage(Page):
         if found:
             self.add_text("\n".join(found))
         else:
-            messagebox.showinfo("Fita", "Aqui entram links. Para converter arquivos, use a aba Converter.",
+            messagebox.showinfo("Fita", tr("Aqui entram links. Para converter arquivos, use a aba Converter."),
                                 parent=self.root)
 
     def mode_changed(self):
@@ -239,7 +239,7 @@ class DownloadPage(Page):
             return
         urls = downloader.extract_urls(self.links.get("1.0", "end"))
         if not urls:
-            messagebox.showinfo("Fita", "Cole pelo menos um link (começando com http).", parent=self.root)
+            messagebox.showinfo("Fita", tr("Cole pelo menos um link (começando com http)."), parent=self.root)
             return
         folder = Path(self.folder.get().strip() or downloads_folder() / "Fita")
         options = self.options()
@@ -248,7 +248,7 @@ class DownloadPage(Page):
             iid = str(self.counter)
             self.items[iid] = {"url": url, "options": options, "folder": folder, "state": "wait", "files": [],
                                "stop": Event(), "title": url}
-            self.list.tree.insert("", "end", iid=iid, text=f"  {url}", values=(site_name(url), "Na fila", ""),
+            self.list.tree.insert("", "end", iid=iid, text=f"  {url}", values=(site_name(url), tr("Na fila"), ""),
                                   tags=("wait",))
             self.pending.append(iid)
         self.list.refresh_empty()
@@ -285,10 +285,10 @@ class DownloadPage(Page):
 
     def handle(self, iid, kind, value):
         if kind == "version":
-            self.tool.set(f"Baixador: yt-dlp {value}" if value else "Baixador: yt-dlp.exe não encontrado")
+            self.tool.set(tr("Baixador: yt-dlp {value}", value=value) if value else tr("Baixador: yt-dlp.exe não encontrado"))
             return
         if kind == "updated":
-            self.update_button.configure(state="normal", text="Atualizar baixador")
+            self.update_button.configure(state="normal", text=tr("Atualizar baixador"))
             self.tool.set(value)
             Thread(target=lambda: self.events.put((None, "version", downloader.version())), daemon=True).start()
             return
@@ -302,9 +302,9 @@ class DownloadPage(Page):
         elif kind == "run":
             item["state"] = "run"
             tree.item(iid, tags=("run",))
-            tree.set(iid, "state", "Conectando…")
+            tree.set(iid, "state", tr("Conectando…"))
         elif kind == "progress":
-            tree.set(iid, "state", f"Baixando {value:.0%}" if value is not None else "Baixando…")
+            tree.set(iid, "state", tr("Baixando {value:.0%}", value=value) if value is not None else tr("Baixando…"))
         elif kind == "speed":
             speed, eta = value
             tree.set(iid, "speed", downloader.human_speed(speed))
@@ -318,21 +318,21 @@ class DownloadPage(Page):
             if kind == "ok":
                 item["files"] = value
                 size = sum(path.stat().st_size for path in value if path.is_file())
-                label = f"Pronto · {backend.human_size(size)}"
-                tree.set(iid, "state", label if len(value) == 1 else f"{label} · {len(value)} arquivos")
-                self.app.toast.show(f"Baixado: {item['title'][:60]}")
+                label = tr("Pronto · {human_size}", human_size=backend.human_size(size))
+                tree.set(iid, "state", label if len(value) == 1 else tr("{label} · {count} arquivos", label=label, count=len(value)))
+                self.app.toast.show(tr("Baixado: {value}", value=item['title'][:60]))
             elif kind == "error":
-                tree.set(iid, "state", "Erro")
+                tree.set(iid, "state", tr("Erro"))
                 tree.item(iid, text=f"  {item['title']}  —  {value}")
-                self.app.toast.show(f"Falhou: {value[:90]}", "error")
+                self.app.toast.show(tr("Falhou: {value}", value=value[:90]), "error")
             else:
-                tree.set(iid, "state", "Cancelado")
+                tree.set(iid, "state", tr("Cancelado"))
             self.refresh_summary()
 
     def refresh_summary(self):
         states = [item["state"] for item in self.items.values()]
         parts = []
-        for state, label in (("run", "baixando"), ("wait", "na fila"), ("ok", "prontos"), ("error", "com erro")):
+        for state, label in (("run", tr("baixando")), ("wait", tr("na fila")), ("ok", tr("prontos")), ("error", tr("com erro"))):
             count = states.count(state)
             if count:
                 parts.append(f"{count} {label}")
@@ -370,13 +370,13 @@ class DownloadPage(Page):
         return any(item["state"] in ("run", "wait") for item in self.items.values())
 
     def update_tool(self):
-        self.update_button.configure(state="disabled", text="Atualizando…")
+        self.update_button.configure(state="disabled", text=tr("Atualizando…"))
 
         def work():
             try:
                 message = downloader.update_tool()
             except Exception as error:
-                message = f"Não foi possível atualizar: {error}"
+                message = tr("Não foi possível atualizar: {error}", error=error)
             self.events.put((None, "updated", message))
 
         Thread(target=work, daemon=True).start()
@@ -386,7 +386,7 @@ class DownloadPage(Page):
 
 class ConvertPage(Page):
     def __init__(self, app):
-        super().__init__(app, "Converter", "Formatos comuns em um clique: OGG ou WAV para MP3, MKV para MP4 e outros.")
+        super().__init__(app, tr("Converter"), tr("Formatos comuns em um clique: OGG ou WAV para MP3, MKV para MP4 e outros."))
         self.target = tk.StringVar(value="mp3")
         self.folder = tk.StringVar()
         self.status = tk.StringVar(value="")
@@ -399,21 +399,21 @@ class ConvertPage(Page):
         self.target_changed()
 
     def build(self):
-        files = card(self.body, "Arquivos", aside=self.status, expand=True)
+        files = card(self.body, tr("Arquivos"), aside=self.status, expand=True)
         actions = tk.Frame(files, bg=PANEL)
         actions.pack(fill="x", pady=(0, 8))
-        button(actions, "Adicionar arquivos", self.add_dialog, small=True).pack(side="left")
-        button(actions, "Remover seleção", self.remove, small=True).pack(side="left", padx=(6, 0))
-        button(actions, "Limpar", self.clear, small=True).pack(side="left", padx=(6, 0))
-        self.list = FileList(files, [("#0", "Nome", 300), ("kind", "Tipo", 90, "w"), ("duration", "Duração", 75, "e"),
-                                     ("size", "Tamanho", 85, "e"), ("result", "Resultado", 260, "w")],
-                             "Arraste vídeos e áudios para cá\nou clique para escolher", height=7,
+        button(actions, tr("Adicionar arquivos"), self.add_dialog, small=True).pack(side="left")
+        button(actions, tr("Remover seleção"), self.remove, small=True).pack(side="left", padx=(6, 0))
+        button(actions, tr("Limpar"), self.clear, small=True).pack(side="left", padx=(6, 0))
+        self.list = FileList(files, [("#0", tr("Nome"), 300), ("kind", tr("Tipo"), 90, "w"), ("duration", tr("Duração"), 75, "e"),
+                                     ("size", tr("Tamanho"), 85, "e"), ("result", tr("Resultado"), 260, "w")],
+                             tr("Arraste vídeos e áudios para cá\nou clique para escolher"), height=7,
                              on_click=self.add_dialog)
         self.list.pack(fill="both", expand=True)
 
-        target = card(self.body, "Converter para")
-        for label, options in (("Áudio", {k: k.upper() for k in converter.AUDIO_TARGETS}),
-                               ("Vídeo", {k: k.upper() for k in converter.VIDEO_TARGETS})):
+        _, target = ui_kit.tile(card(self.body, tr("Converter para")), fill=PANEL, padx=12, pady=10)
+        for label, options in ((tr("Áudio"), {k: k.upper() for k in converter.AUDIO_TARGETS}),
+                               (tr("Vídeo"), {k: k.upper() for k in converter.VIDEO_TARGETS})):
             row = tk.Frame(target, bg=PANEL)
             row.pack(fill="x", pady=(0, 6))
             text(row, label, 9, color=MUTED, bg=PANEL, width=7).pack(side="left")
@@ -425,9 +425,9 @@ class ConvertPage(Page):
         self.folder_row(run, self.folder, bg=BG).pack(fill="x", pady=(0, 10))
         controls = tk.Frame(run, bg=BG)
         controls.pack(fill="x")
-        self.start_button = button(controls, "Converter", self.start, primary=True)
+        self.start_button = button(controls, tr("Converter"), self.start, primary=True)
         self.start_button.pack(side="left")
-        self.cancel_button = button(controls, "Cancelar", self.cancel)
+        self.cancel_button = button(controls, tr("Cancelar"), self.cancel)
         self.cancel_button.pack(side="left", padx=8)
         self.cancel_button.configure(state="disabled")
         from tkinter import ttk
@@ -438,17 +438,17 @@ class ConvertPage(Page):
     def target_changed(self):
         target = self.target.get()
         hints = {
-            "mp3": "MP3 320 kbps: toca em qualquer lugar. Vídeos viram só o áudio.",
-            "wav": "WAV 16 bits sem compressão: para edição. Arquivo grande.",
-            "m4a": "M4A (AAC 256 kbps): ótimo para iPhone e WhatsApp.",
-            "ogg": "OGG Vorbis: leve, usado em jogos e no Android.",
-            "opus": "Opus 160 kbps: o menor arquivo com boa qualidade.",
-            "flac": "FLAC: sem perda nenhuma, menor que WAV.",
-            "mp4": "MP4 abre em tudo. Se o vídeo já for H.264/H.265, só troca o recipiente: instantâneo e sem perda.",
-            "mkv": "MKV: copia tudo sem perda (todas as faixas de áudio e legendas).",
-            "mov": "MOV: para Mac, iPhone e editores. Copia sem perda quando o codec permite.",
-            "webm": "WEBM: para web. Recodifica em AV1 quando necessário (mais lento).",
-            "gif": "GIF animado: 480 px, 12 fps, sem som. Bom para trechos curtos.",
+            "mp3": tr("MP3 320 kbps: toca em qualquer lugar. Vídeos viram só o áudio."),
+            "wav": tr("WAV 16 bits sem compressão: para edição. Arquivo grande."),
+            "m4a": tr("M4A (AAC 256 kbps): ótimo para iPhone e WhatsApp."),
+            "ogg": tr("OGG Vorbis: leve, usado em jogos e no Android."),
+            "opus": tr("Opus 160 kbps: o menor arquivo com boa qualidade."),
+            "flac": tr("FLAC: sem perda nenhuma, menor que WAV."),
+            "mp4": tr("MP4 abre em tudo. Se o vídeo já for H.264/H.265, só troca o recipiente: instantâneo e sem perda."),
+            "mkv": tr("MKV: copia tudo sem perda (todas as faixas de áudio e legendas)."),
+            "mov": tr("MOV: para Mac, iPhone e editores. Copia sem perda quando o codec permite."),
+            "webm": tr("WEBM: para web. Recodifica em AV1 quando necessário (mais lento)."),
+            "gif": tr("GIF animado: 480 px, 12 fps, sem som. Bom para trechos curtos."),
         }
         self.hint.set(hints.get(target, ""))
 
@@ -456,7 +456,7 @@ class ConvertPage(Page):
         if self.running:
             return
         chosen = filedialog.askopenfilenames(parent=self.root, initialdir=desktop_folder(), filetypes=[
-            ("Vídeos e áudios", patterns(backend.MEDIA_EXTENSIONS)), ("Todos os arquivos", "*.*")])
+            (tr("Vídeos e áudios"), patterns(backend.MEDIA_EXTENSIONS)), (tr("Todos os arquivos"), "*.*")])
         self.add([Path(path) for path in chosen])
 
     def add(self, paths):
@@ -490,23 +490,23 @@ class ConvertPage(Page):
         finally:
             self.root.configure(cursor="")
         if self.items and not self.folder.get():
-            self.folder.set(str(self.items[0].parent / "Fita - Convertidos"))
+            self.folder.set(str(self.items[0].parent / tr("Fita - Convertidos")))
         self.refresh()
         if rejected:
-            messagebox.showwarning("Fita", "Sem áudio ou vídeo legível:\n" + "\n".join(rejected[:10]), parent=self.root)
+            messagebox.showwarning("Fita", tr("Sem áudio ou vídeo legível:\n") + "\n".join(rejected[:10]), parent=self.root)
 
     def refresh(self):
         tree = self.list.tree
         tree.delete(*tree.get_children())
         for index, path in enumerate(self.items):
             info = self.infos[path]
-            kind = (f"Vídeo {info.height}p" if info.height else "Vídeo") if info.kind == "video" else "Áudio"
+            kind = (tr("Vídeo {height}p", height=info.height) if info.height else tr("Vídeo")) if info.kind == "video" else tr("Áudio")
             state, tag = self.results.get(path, ("", info.kind))
             tree.insert("", "end", iid=str(index), text=f"  {path.name}", tags=(tag,),
                         values=(kind, backend.human_duration(info.duration) if info.duration else "—",
                                 backend.human_size(info.size), state))
         videos = sum(info.kind == "video" for info in self.infos.values())
-        self.status.set(f"{len(self.items)} arquivo(s) · {videos} vídeo(s)" if self.items else "")
+        self.status.set(tr("{count} arquivo(s) · {videos} vídeo(s)", count=len(self.items), videos=videos) if self.items else "")
         self.list.refresh_empty()
 
     def remove(self):
@@ -529,10 +529,10 @@ class ConvertPage(Page):
         if self.running:
             return
         if not self.items:
-            messagebox.showinfo("Fita", "Adicione ou arraste arquivos primeiro.", parent=self.root)
+            messagebox.showinfo("Fita", tr("Adicione ou arraste arquivos primeiro."), parent=self.root)
             return
         if not self.folder.get().strip():
-            self.folder.set(str(self.items[0].parent / "Fita - Convertidos"))
+            self.folder.set(str(self.items[0].parent / tr("Fita - Convertidos")))
         folder = Path(self.folder.get().strip())
         self.running = True
         self.stop.clear()
@@ -546,20 +546,20 @@ class ConvertPage(Page):
     def work(self, items, target, folder):
         for index, path in enumerate(items):
             if self.stop.is_set():
-                self.events.put((index, "cancel", "Cancelado"))
+                self.events.put((index, "cancel", tr("Cancelado")))
                 continue
             info = self.infos[path]
             if target in converter.VIDEO_TARGETS and info.kind != "video":
-                self.events.put((index, "skip", "Áudio não vira vídeo"))
+                self.events.put((index, "skip", tr("Áudio não vira vídeo")))
                 continue
-            self.events.put((index, "run", "Convertendo…"))
+            self.events.put((index, "run", tr("Convertendo…")))
             try:
                 output, description = converter.convert(
                     path, info, target, folder, self.stop,
                     progress=lambda value, index=index: self.events.put((index, "progress", value)))
                 self.events.put((index, "ok", f"{output.name} · {description}"))
             except backend.Cancelled:
-                self.events.put((index, "cancel", "Cancelado"))
+                self.events.put((index, "cancel", tr("Cancelado")))
             except Exception as error:
                 self.events.put((index, "error", str(error).splitlines()[-1][:200]))
         self.events.put((None, "done", None))
@@ -571,18 +571,18 @@ class ConvertPage(Page):
             self.cancel_button.configure(state="disabled")
             done = sum(1 for _, tag in self.results.values() if tag == "ok")
             self.status.set(f"{done} de {len(self.items)} convertidos")
-            self.app.toast.show(f"{done} de {len(self.items)} arquivo(s) convertidos.", "ok" if done else "error")
+            self.app.toast.show(tr("{done} de {count} arquivo(s) convertidos.", done=done, count=len(self.items)), "ok" if done else "error")
             return
         tree = self.list.tree
         iid = str(index)
         if not tree.exists(iid):
             return
         if kind == "progress":
-            tree.set(iid, "result", f"Convertendo {message:.0%}")
+            tree.set(iid, "result", tr("Convertendo {message:.0%}", message=message))
             self.progress.configure(value=index + message)
             return
         tag = {"run": "run", "ok": "ok", "error": "error", "cancel": "cancel", "skip": "skip"}[kind]
-        tree.set(iid, "result", message if kind != "error" else f"Erro: {message}")
+        tree.set(iid, "result", message if kind != "error" else tr("Erro: {message}", message=message))
         tree.item(iid, tags=(tag,))
         if kind != "run":
             self.results[self.items[index]] = (tree.set(iid, "result"), tag)
@@ -600,7 +600,7 @@ class ConvertPage(Page):
 
 class ImagePage(Page):
     def __init__(self, app):
-        super().__init__(app, "Imagens", "Fotos e imagens menores, sem perda visível. Nunca deixa um arquivo maior.")
+        super().__init__(app, tr("Imagens"), tr("Fotos e imagens menores, sem perda visível. Nunca deixa um arquivo maior."))
         self.output = tk.StringVar(value="keep")
         self.quality = tk.StringVar(value="balanced")
         self.width = tk.StringVar(value=images.WIDTHS["0"])
@@ -614,33 +614,33 @@ class ImagePage(Page):
         self.build()
 
     def build(self):
-        files = card(self.body, "Imagens", aside=self.status, expand=True)
+        files = card(self.body, tr("Imagens"), aside=self.status, expand=True)
         actions = tk.Frame(files, bg=PANEL)
         actions.pack(fill="x", pady=(0, 8))
-        button(actions, "Adicionar imagens", self.add_dialog, small=True).pack(side="left")
-        button(actions, "Adicionar pasta", self.add_folder, small=True).pack(side="left", padx=(6, 0))
-        button(actions, "Remover seleção", self.remove, small=True).pack(side="left", padx=(6, 0))
-        button(actions, "Limpar", self.clear, small=True).pack(side="left", padx=(6, 0))
-        self.list = FileList(files, [("#0", "Nome", 300), ("dims", "Dimensões", 110, "e"), ("size", "Tamanho", 90, "e"),
-                                     ("new", "Novo", 90, "e"), ("saving", "Resultado", 230, "w")],
-                             "Arraste fotos para cá ou clique para escolher\nJPG, PNG, WebP, AVIF, HEIC, BMP, TIFF, GIF",
+        button(actions, tr("Adicionar imagens"), self.add_dialog, small=True).pack(side="left")
+        button(actions, tr("Adicionar pasta"), self.add_folder, small=True).pack(side="left", padx=(6, 0))
+        button(actions, tr("Remover seleção"), self.remove, small=True).pack(side="left", padx=(6, 0))
+        button(actions, tr("Limpar"), self.clear, small=True).pack(side="left", padx=(6, 0))
+        self.list = FileList(files, [("#0", tr("Nome"), 300), ("dims", tr("Dimensões"), 110, "e"), ("size", tr("Tamanho"), 90, "e"),
+                                     ("new", tr("Novo"), 90, "e"), ("saving", tr("Resultado"), 230, "w")],
+                             tr("Arraste fotos para cá ou clique para escolher\nJPG, PNG, WebP, AVIF, HEIC, BMP, TIFF, GIF"),
                              height=7, on_click=self.add_dialog)
         self.list.pack(fill="both", expand=True)
 
-        settings = card(self.body, "Como comprimir")
+        _, settings = ui_kit.tile(card(self.body, tr("Como comprimir")), fill=PANEL, padx=12, pady=10)
         row = tk.Frame(settings, bg=PANEL)
         row.pack(fill="x")
-        text(row, "Formato", 9, color=MUTED, bg=PANEL, width=9).pack(side="left")
+        text(row, tr("Formato"), 9, color=MUTED, bg=PANEL, width=9).pack(side="left")
         Segmented(row, self.output, images.OUTPUTS).pack(side="left")
-        text(row, "Largura", 9, color=MUTED, bg=PANEL).pack(side="left", padx=(18, 6))
+        text(row, tr("Largura"), 9, color=MUTED, bg=PANEL).pack(side="left", padx=(18, 6))
         combo(row, self.width, list(images.WIDTHS.values()), 20).pack(side="left")
         row = tk.Frame(settings, bg=PANEL)
         row.pack(fill="x", pady=(8, 0))
-        text(row, "Qualidade", 9, color=MUTED, bg=PANEL, width=9).pack(side="left")
+        text(row, tr("Qualidade"), 9, color=MUTED, bg=PANEL, width=9).pack(side="left")
         Segmented(row, self.quality, {k: f"{name} ({value})" for k, (name, value) in images.QUALITIES.items()}).pack(side="left")
-        check(row, "PNG menor (até 256 cores; ótimo para prints e logos)", self.png_colors).pack(side="left", padx=(18, 0))
-        text(settings, "Manter o formato: JPG continua JPG, PNG continua PNG. WebP e AVIF ficam bem menores. "
-             "Metadados (GPS, câmera) são removidos; a rotação da foto é aplicada.", 9, color=MUTED, bg=PANEL,
+        check(row, tr("PNG menor (até 256 cores; ótimo para prints e logos)"), self.png_colors).pack(side="left", padx=(18, 0))
+        text(settings, tr("Manter o formato: JPG continua JPG, PNG continua PNG. WebP e AVIF ficam bem menores. "
+             "Metadados (GPS, câmera) são removidos; a rotação da foto é aplicada."), 9, color=MUTED, bg=PANEL,
              wraplength=900).pack(fill="x", pady=(8, 0))
 
         run = tk.Frame(self.body, bg=BG)
@@ -648,9 +648,9 @@ class ImagePage(Page):
         self.folder_row(run, self.folder, bg=BG).pack(fill="x", pady=(0, 10))
         controls = tk.Frame(run, bg=BG)
         controls.pack(fill="x")
-        self.start_button = button(controls, "Comprimir", self.start, primary=True)
+        self.start_button = button(controls, tr("Comprimir"), self.start, primary=True)
         self.start_button.pack(side="left")
-        self.cancel_button = button(controls, "Cancelar", self.cancel)
+        self.cancel_button = button(controls, tr("Cancelar"), self.cancel)
         self.cancel_button.pack(side="left", padx=8)
         self.cancel_button.configure(state="disabled")
         text(controls, variable=self.total, size=10, color=ACCENT, bold=True).pack(side="left", padx=(10, 0))
@@ -660,7 +660,7 @@ class ImagePage(Page):
         if self.running:
             return
         chosen = filedialog.askopenfilenames(parent=self.root, initialdir=desktop_folder(), filetypes=[
-            ("Imagens", patterns(images.IMAGE_EXTENSIONS)), ("Todos os arquivos", "*.*")])
+            (tr("Imagens"), patterns(images.IMAGE_EXTENSIONS)), (tr("Todos os arquivos"), "*.*")])
         self.add([Path(path) for path in chosen])
 
     def add_folder(self):
@@ -697,10 +697,10 @@ class ImagePage(Page):
             self.sizes[path] = (dims, path.stat().st_size)
             known.add(str(path).casefold())
         if not expanded and paths:
-            messagebox.showinfo("Fita", "Nenhuma imagem compatível. Vídeos e áudios vão na aba Converter.",
+            messagebox.showinfo("Fita", tr("Nenhuma imagem compatível. Vídeos e áudios vão na aba Converter."),
                                 parent=self.root)
         if self.items and not self.folder.get():
-            self.folder.set(str(self.items[0].parent / "Fita - Imagens"))
+            self.folder.set(str(self.items[0].parent / tr("Fita - Imagens")))
         self.refresh()
 
     def refresh(self):
@@ -710,7 +710,7 @@ class ImagePage(Page):
             dims, size = self.sizes[path]
             tree.insert("", "end", iid=str(index), text=f"  {path.name}", values=(dims, backend.human_size(size), "", ""))
         total = sum(size for _, size in self.sizes.values())
-        self.status.set(f"{len(self.items)} imagem(ns) · {backend.human_size(total)}" if self.items else "")
+        self.status.set(tr("{count} imagem(ns) · {human_size}", count=len(self.items), human_size=backend.human_size(total)) if self.items else "")
         self.total.set("")
         self.list.refresh_empty()
 
@@ -732,10 +732,10 @@ class ImagePage(Page):
         if self.running:
             return
         if not self.items:
-            messagebox.showinfo("Fita", "Adicione ou arraste imagens primeiro.", parent=self.root)
+            messagebox.showinfo("Fita", tr("Adicione ou arraste imagens primeiro."), parent=self.root)
             return
         if not self.folder.get().strip():
-            self.folder.set(str(self.items[0].parent / "Fita - Imagens"))
+            self.folder.set(str(self.items[0].parent / tr("Fita - Imagens")))
         width = next(int(k) for k, v in images.WIDTHS.items() if v == self.width.get())
         options = images.ImageOptions(output=self.output.get(), quality=self.quality.get(), max_width=width,
                                       png_colors=self.png_colors.get())
@@ -770,9 +770,8 @@ class ImagePage(Page):
             self.cancel_button.configure(state="disabled")
             if self.before:
                 saved = 1 - self.after_total / self.before
-                self.total.set(f"Total: {backend.human_size(self.before)} → {backend.human_size(self.after_total)}"
-                               f"  (−{saved:.0%})")
-                self.app.toast.show(f"Imagens prontas: −{saved:.0%} no total.")
+                self.total.set(tr("Total: {human_size} → {human_size2}  (−{saved:.0%})", human_size=backend.human_size(self.before), human_size2=backend.human_size(self.after_total), saved=saved))
+                self.app.toast.show(tr("Imagens prontas: −{saved:.0%} no total.", saved=saved))
             return
         tree = self.list.tree
         iid = str(index)
@@ -780,7 +779,7 @@ class ImagePage(Page):
             return
         if kind == "run":
             tree.item(iid, tags=("run",))
-            tree.set(iid, "saving", "Comprimindo…")
+            tree.set(iid, "saving", tr("Comprimindo…"))
         elif kind == "ok":
             output, before, after, note = value
             self.before += before
@@ -790,10 +789,10 @@ class ImagePage(Page):
             tree.set(iid, "saving", saving)
             tree.item(iid, tags=("ok",))
         elif kind == "error":
-            tree.set(iid, "saving", f"Erro: {value}")
+            tree.set(iid, "saving", tr("Erro: {value}", value=value))
             tree.item(iid, tags=("error",))
         else:
-            tree.set(iid, "saving", "Cancelado")
+            tree.set(iid, "saving", tr("Cancelado"))
             tree.item(iid, tags=("cancel",))
 
     def cancel(self):
@@ -808,11 +807,11 @@ class ImagePage(Page):
 
 class MetadataPage(Page):
     def __init__(self, app):
-        super().__init__(app, "Metadados", "Veja e apague dados ocultos: GPS, câmera, autor, datas e programa usado. "
-                                           "O original fica intacto.")
+        super().__init__(app, tr("Metadados"), tr("Veja e apague dados ocultos: GPS, câmera, autor, datas e programa usado. "
+                                           "O original fica intacto."))
         self.folder = tk.StringVar()
         self.status = tk.StringVar(value="")
-        self.detail = tk.StringVar(value="Selecione um arquivo para ver os metadados.")
+        self.detail = tk.StringVar(value=tr("Selecione um arquivo para ver os metadados."))
         self.total = tk.StringVar(value="")
         self.keep = tk.BooleanVar(value=True)
         self.items, self.rows, self.results = [], {}, {}
@@ -829,40 +828,40 @@ class MetadataPage(Page):
         left = tk.Frame(columns, bg=BG)
         left.pack(side="left", fill="both", expand=True)
 
-        files = card(left, "Arquivos", aside=self.status, expand=True)
+        files = card(left, tr("Arquivos"), aside=self.status, expand=True)
         actions = tk.Frame(files, bg=PANEL)
         actions.pack(fill="x", pady=(0, 8))
-        button(actions, "Adicionar arquivos", self.add_dialog, small=True).pack(side="left")
-        button(actions, "Remover seleção", self.remove, small=True).pack(side="left", padx=(6, 0))
-        button(actions, "Limpar", self.clear, small=True).pack(side="left", padx=(6, 0))
-        self.list = FileList(files, [("#0", "Nome", 240), ("kind", "Tipo", 70, "w"), ("personal", "Pessoais", 80, "e"),
-                                     ("result", "Resultado", 200, "w")],
-                             "Arraste fotos, vídeos, áudios ou PDFs para cá\nou clique para escolher", height=8,
+        button(actions, tr("Adicionar arquivos"), self.add_dialog, small=True).pack(side="left")
+        button(actions, tr("Remover seleção"), self.remove, small=True).pack(side="left", padx=(6, 0))
+        button(actions, tr("Limpar"), self.clear, small=True).pack(side="left", padx=(6, 0))
+        self.list = FileList(files, [("#0", tr("Nome"), 240), ("kind", tr("Tipo"), 70, "w"), ("personal", tr("Pessoais"), 80, "e"),
+                                     ("result", tr("Resultado"), 200, "w")],
+                             tr("Arraste fotos, vídeos, áudios ou PDFs para cá\nou clique para escolher"), height=8,
                              on_click=self.add_dialog)
         self.list.pack(fill="both", expand=True)
         self.list.tree.bind("<<TreeviewSelect>>", lambda _: self.show_selected())
 
-        info = card(right, "O que tem dentro", expand=True)
+        info = card(right, tr("O que tem dentro"), expand=True)
         text(info, variable=self.detail, size=9, color=MUTED, bg=PANEL, wraplength=440).pack(fill="x", pady=(0, 8))
-        self.fields = FileList(info, [("#0", "Campo", 170), ("value", "Valor", 250, "w")],
-                               "Nenhum arquivo selecionado.", height=10)
+        self.fields = FileList(info, [("#0", tr("Campo"), 170), ("value", tr("Valor"), 250, "w")],
+                               tr("Nenhum arquivo selecionado."), height=10)
         self.fields.tree.tag_configure("personal", foreground=ui_kit.WARN)
         self.fields.tree.tag_configure("group", foreground=FAINT)
         self.fields.pack(fill="both", expand=True)
-        text(info, "Em amarelo: dados pessoais. Campos técnicos (codec, tamanho) continuam, são necessários para o "
-             "arquivo abrir.", 8, color=FAINT, bg=PANEL, wraplength=440).pack(fill="x", pady=(8, 0))
+        text(info, tr("Em amarelo: dados pessoais. Campos técnicos (codec, tamanho) continuam, são necessários para o "
+             "arquivo abrir."), 8, color=FAINT, bg=PANEL, wraplength=440).pack(fill="x", pady=(8, 0))
 
         run = tk.Frame(left, bg=BG)
         run.pack(fill="x")
         self.folder_row(run, self.folder, bg=BG).pack(fill="x", pady=(0, 10))
         controls = tk.Frame(run, bg=BG)
         controls.pack(fill="x")
-        self.start_button = button(controls, "Remover metadados", self.start, primary=True)
+        self.start_button = button(controls, tr("Remover metadados"), self.start, primary=True)
         self.start_button.pack(side="left")
-        self.cancel_button = button(controls, "Cancelar", self.cancel)
+        self.cancel_button = button(controls, tr("Cancelar"), self.cancel)
         self.cancel_button.pack(side="left", padx=8)
         self.cancel_button.configure(state="disabled")
-        check(controls, "Manter rotação e cor da foto", self.keep, bg=BG).pack(side="left", padx=(6, 0))
+        check(controls, tr("Manter rotação e cor da foto"), self.keep, bg=BG).pack(side="left", padx=(6, 0))
         text(controls, variable=self.total, size=10, color=ACCENT, bold=True).pack(side="left", padx=(14, 0))
         enable_drop(self, self.add)
 
@@ -870,7 +869,7 @@ class MetadataPage(Page):
         if self.running:
             return
         chosen = filedialog.askopenfilenames(parent=self.root, initialdir=desktop_folder(), filetypes=[
-            ("Fotos, vídeos, áudios e PDF", patterns(metadata.SUPPORTED)), ("Todos os arquivos", "*.*")])
+            (tr("Fotos, vídeos, áudios e PDF"), patterns(metadata.SUPPORTED)), (tr("Todos os arquivos"), "*.*")])
         self.add([Path(path) for path in chosen])
 
     def add(self, paths):
@@ -886,7 +885,7 @@ class MetadataPage(Page):
             elif path.suffix.lower() in metadata.SUPPORTED and path.is_file():
                 expanded.append(path)
         if paths and not expanded:
-            messagebox.showinfo("Fita", "Nenhum arquivo compatível (fotos, vídeos, áudios ou PDF).", parent=self.root)
+            messagebox.showinfo("Fita", tr("Nenhum arquivo compatível (fotos, vídeos, áudios ou PDF)."), parent=self.root)
         known = {str(p).casefold() for p in self.items}
         new = []
         for path in expanded:
@@ -896,7 +895,7 @@ class MetadataPage(Page):
                 known.add(str(path).casefold())
                 new.append(path)
         if self.items and not self.folder.get():
-            self.folder.set(str(self.items[0].parent / "Fita - Sem metadados"))
+            self.folder.set(str(self.items[0].parent / tr("Fita - Sem metadados")))
         self.refresh()
         if new:
             Thread(target=self.scan, args=(new,), daemon=True).start()
@@ -915,8 +914,8 @@ class MetadataPage(Page):
         if suffix == ".pdf":
             return "PDF"
         if suffix in images.IMAGE_EXTENSIONS or suffix in (".dng", ".cr2", ".cr3", ".nef", ".arw", ".psd"):
-            return "Imagem"
-        return "Vídeo" if suffix in backend.VIDEO_EXTENSIONS else "Áudio"
+            return tr("Imagem")
+        return tr("Vídeo") if suffix in backend.VIDEO_EXTENSIONS else tr("Áudio")
 
     def refresh(self):
         tree = self.list.tree
@@ -931,7 +930,7 @@ class MetadataPage(Page):
         for iid in selection:
             if tree.exists(iid):
                 tree.selection_set(iid)
-        self.status.set(f"{len(self.items)} arquivo(s)" if self.items else "")
+        self.status.set(tr("{count} arquivo(s)", count=len(self.items)) if self.items else "")
         self.list.refresh_empty()
 
     def show_selected(self):
@@ -944,13 +943,13 @@ class MetadataPage(Page):
         path = self.items[int(selection[0])]
         rows = self.rows.get(path)
         if rows is None:
-            self.detail.set(f"Lendo {path.name}…")
+            self.detail.set(tr("Lendo {name}…", name=path.name))
         elif isinstance(rows, str):
             self.detail.set(f"{path.name}: {rows}")
         else:
             personal = sum(r[3] for r in rows)
-            self.detail.set(f"{path.name}: {len(rows)} campos, {personal} com dados pessoais."
-                            if rows else f"{path.name}: nenhum metadado guardado.")
+            self.detail.set(tr("{name}: {count} campos, {personal} com dados pessoais.", name=path.name, count=len(rows), personal=personal)
+                            if rows else tr("{name}: nenhum metadado guardado.", name=path.name))
             group = None
             for name, tag, value, sensitive in sorted(rows, key=lambda r: (not r[3], r[0])):
                 if name != group:
@@ -981,10 +980,10 @@ class MetadataPage(Page):
         if self.running:
             return
         if not self.items:
-            messagebox.showinfo("Fita", "Adicione ou arraste arquivos primeiro.", parent=self.root)
+            messagebox.showinfo("Fita", tr("Adicione ou arraste arquivos primeiro."), parent=self.root)
             return
         if not self.folder.get().strip():
-            self.folder.set(str(self.items[0].parent / "Fita - Sem metadados"))
+            self.folder.set(str(self.items[0].parent / tr("Fita - Sem metadados")))
         self.running = True
         self.stop.clear()
         self.results = {}
@@ -998,18 +997,18 @@ class MetadataPage(Page):
     def work(self, items, folder, keep):
         for path in items:
             if self.stop.is_set():
-                self.events.put((path, "result", ("Cancelado", "cancel")))
+                self.events.put((path, "result", (tr("Cancelado"), "cancel")))
                 continue
-            self.events.put((path, "result", ("Limpando…", "run")))
+            self.events.put((path, "result", (tr("Limpando…"), "run")))
             try:
                 output, before, after, method = metadata.clean(path, folder, self.stop, keep)
-                note = f"{before} → {after} pessoais · {output.name}"
+                note = tr("{before} → {after} pessoais · {name}", before=before, after=after, name=output.name)
                 self.events.put((path, "result", (note, "ok" if after == 0 else "skip")))
                 self.events.put((path, "cleared", before - after))
             except backend.Cancelled:
-                self.events.put((path, "result", ("Cancelado", "cancel")))
+                self.events.put((path, "result", (tr("Cancelado"), "cancel")))
             except Exception as error:
-                self.events.put((path, "result", (f"Erro: {str(error)[:160]}", "error")))
+                self.events.put((path, "result", (tr("Erro: {value}", value=str(error)[:160]), "error")))
         self.events.put((None, "done", None))
 
     def handle(self, path, kind, value):
@@ -1029,8 +1028,8 @@ class MetadataPage(Page):
             self.start_button.configure(state="normal")
             self.cancel_button.configure(state="disabled")
             done = sum(1 for _, tag in self.results.values() if tag in ("ok", "skip"))
-            self.total.set(f"{done} arquivo(s) limpos · {self.cleared} dados pessoais removidos")
-            self.app.toast.show(f"Metadados removidos de {done} arquivo(s).", "ok" if done else "error")
+            self.total.set(tr("{done} arquivo(s) limpos · {cleared} dados pessoais removidos", done=done, cleared=self.cleared))
+            self.app.toast.show(tr("Metadados removidos de {done} arquivo(s).", done=done), "ok" if done else "error")
 
     def cancel(self):
         self.stop.set()

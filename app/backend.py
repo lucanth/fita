@@ -13,27 +13,28 @@ import sys
 import tempfile
 
 from igao import AUDIO_EXTENSIONS, MEDIA_EXTENSIONS, VIDEO_EXTENSIONS, transcript_worker
+from i18n import tr
 
 
 ROOT = Path(__file__).resolve().parents[1]
 FFMPEG = ROOT / "media" / "ffmpeg.exe"
 FFPROBE = ROOT / "media" / "ffprobe.exe"
 MODEL = ROOT / "models" / "turbo"
-TITLES = {"md": "Transcrição", "wav": "WAV", "mp3": "MP3", "frames": "Quadros", "compress": "Compressão"}
+TITLES = {"md": tr("Transcrição"), "wav": "WAV", "mp3": "MP3", "frames": tr("Quadros"), "compress": tr("Compressão")}
 VIDEO_ONLY = {"frames", "compress"}
 
 # Compression levels: 1 = least loss, 5 = smallest file.
 LEVELS = {
-    1: ("Mínima perda", "Visualmente idêntico ao original"),
-    2: ("Leve", "Diferença imperceptível na maioria das cenas"),
-    3: ("Equilibrada", "Perda pequena em detalhes finos"),
-    4: ("Forte", "Perda visível em cenas com muito movimento"),
-    5: ("Máxima", "Arquivo mínimo, perda clara de detalhes"),
+    1: (tr("Mínima perda"), tr("Visualmente idêntico ao original")),
+    2: (tr("Leve"), tr("Diferença imperceptível na maioria das cenas")),
+    3: (tr("Equilibrada"), tr("Perda pequena em detalhes finos")),
+    4: (tr("Forte"), tr("Perda visível em cenas com muito movimento")),
+    5: (tr("Máxima"), tr("Arquivo mínimo, perda clara de detalhes")),
 }
 CODECS = {
-    "av1": ("AV1 · menor arquivo (CPU)", {1: 24, 2: 29, 3: 34, 4: 40, 5: 46}),
-    "hevc_nvenc": ("H.265 · rápido (GPU NVIDIA)", {1: 20, 2: 24, 3: 28, 4: 32, 5: 37}),
-    "h264_nvenc": ("H.264 · máxima compatibilidade (GPU)", {1: 19, 2: 23, 3: 27, 4: 31, 5: 36}),
+    "av1": (tr("AV1 · menor arquivo (CPU)"), {1: 24, 2: 29, 3: 34, 4: 40, 5: 46}),
+    "hevc_nvenc": (tr("H.265 · rápido (GPU NVIDIA)"), {1: 20, 2: 24, 3: 28, 4: 32, 5: 37}),
+    "h264_nvenc": (tr("H.264 · máxima compatibilidade (GPU)"), {1: 19, 2: 23, 3: 27, 4: 31, 5: 36}),
 }
 MP4_AUDIO = {"aac", "mp3", "mp3float", "ac3", "eac3", "alac", "opus", "flac"}
 TEXT_SUBTITLES = {"subrip", "srt", "ass", "ssa", "mov_text", "webvtt", "text"}
@@ -149,24 +150,24 @@ def human_duration(seconds):
 
 def vmaf_verdict(score):
     if score >= 95:
-        return "perda imperceptível"
+        return tr("perda imperceptível")
     if score >= 90:
-        return "perda quase imperceptível"
+        return tr("perda quase imperceptível")
     if score >= 80:
-        return "leve perda visível"
-    return "perda visível"
+        return tr("leve perda visível")
+    return tr("perda visível")
 
 
 def plan_jobs(sources, output, actions, kinds):
     """Build jobs; tasks that do not apply to a file type are returned as skipped."""
     if not sources or not actions:
-        raise ValueError("Adicione arquivos e marque pelo menos uma tarefa.")
+        raise ValueError(tr("Adicione arquivos e marque pelo menos uma tarefa."))
     used = set()
     jobs, skipped = [], []
     for source in sources:
         kind = kinds.get(source)
         if not source.is_file() or kind not in ("video", "audio"):
-            raise ValueError(f"Arquivo de mídia inválido: {source.name}")
+            raise ValueError(tr("Arquivo de mídia inválido: {name}", name=source.name))
         basename = source.stem
         if basename.casefold() in used:
             basename = source.name
@@ -181,15 +182,15 @@ def plan_jobs(sources, output, actions, kinds):
                 skipped.append((action, source))
                 continue
             if action == "frames":
-                target = output / "Quadros" / candidate
+                target = output / tr("Quadros") / candidate
             elif action == "compress":
-                target = output / "Comprimidos" / f"{candidate}.mp4"
+                target = output / tr("Comprimidos") / f"{candidate}.mp4"
             else:
-                folder = "Transcrições" if action == "md" else "Áudio"
+                folder = tr("Transcrições") if action == "md" else tr("Áudio")
                 target = output / folder / f"{candidate}.{action}"
             jobs.append(Job(action, source, target))
     if not jobs:
-        raise ValueError("Nenhuma tarefa se aplica aos arquivos. Quadros e compressão exigem vídeo.")
+        raise ValueError(tr("Nenhuma tarefa se aplica aos arquivos. Quadros e compressão exigem vídeo."))
     return jobs, skipped
 
 
@@ -224,14 +225,14 @@ def run_ffmpeg(arguments, stop, *, progress=None, duration=0.0, cwd=None, overwr
             lines = [line for line in errors.read(65536).decode("utf-8", errors="replace").splitlines()
                      if line.strip() and not line.startswith("Svt[")]
             details = "\n".join(lines[-6:]).strip()
-            raise RuntimeError(details or f"FFmpeg encerrou com código {process.returncode}.")
+            raise RuntimeError(details or tr("FFmpeg encerrou com código {returncode}.", returncode=process.returncode))
 
 
 def publish(draft, destination):
     try:
         draft.rename(destination)
     except FileExistsError:
-        return "Já existe. Arquivo mantido."
+        return tr("Já existe. Arquivo mantido.")
     return None
 
 
@@ -256,7 +257,7 @@ def encode_frames(source, input_args, select, folder, frame_format, stop, worker
     try:
         width, height = Image.open(io.BytesIO(first.stdout)).size
     except Exception:
-        raise RuntimeError("Não consegui ler o tamanho do vídeo.") from None
+        raise RuntimeError(tr("Não consegui ler o tamanho do vídeo.")) from None
     frame_bytes = width * height * 3
     settings = FRAME_SETTINGS[frame_format]
     command = [str(FFMPEG), "-hide_banner", "-loglevel", "error", "-nostdin", *input_args, *select,
@@ -287,14 +288,14 @@ def encode_frames(source, input_args, select, folder, frame_format, stop, worker
             process.kill()
         process.wait()
     if process.returncode not in (0, None) and not stop.is_set() and index == 0:
-        raise RuntimeError("FFmpeg não conseguiu ler os quadros.")
+        raise RuntimeError(tr("FFmpeg não conseguiu ler os quadros."))
 
 
 def media_job(job, options, stop):
     if stop.is_set():
         raise Cancelled
     if job.target.exists():
-        return "Já existe. Resultado mantido."
+        return tr("Já existe. Resultado mantido.")
     job.target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".fita-", dir=job.target.parent) as staging:
         temporary = Path(staging)
@@ -315,8 +316,8 @@ def media_job(job, options, stop):
             extension = options.frame_format
             count = sum(1 for _ in draft.glob(f"quadro_*.{extension}"))
             if not count:
-                raise RuntimeError("Nenhum quadro gerado.")
-            message = f"{count} quadros {extension.upper()}."
+                raise RuntimeError(tr("Nenhum quadro gerado."))
+            message = tr("{count} quadros {upper}.", count=count, upper=extension.upper())
         else:
             draft = temporary / job.target.name
             codec = ["-c:a", "pcm_f32le"] if job.action == "wav" else [
@@ -324,7 +325,7 @@ def media_job(job, options, stop):
                 "-ac", "2",
             ]
             run_ffmpeg([*input_args, "-map", "0:a:0", "-vn", "-sn", "-dn", *codec, str(draft)], stop)
-            message = f"Áudio {job.action.upper()} salvo."
+            message = tr("Áudio {upper} salvo.", upper=job.action.upper())
         if stop.is_set():
             raise Cancelled
         return publish(draft, job.target) or message
@@ -371,13 +372,13 @@ def audio_plan(info):
             total += AAC_RATE
             encoded += 1
     if not info.audio:
-        text = "sem faixa de áudio"
+        text = tr("sem faixa de áudio")
     elif encoded:
-        text = f"áudio convertido para AAC {AAC_RATE} kbps (perda inaudível)"
+        text = tr("áudio convertido para AAC {AAC_RATE} kbps (perda inaudível)", AAC_RATE=AAC_RATE)
         if copied:
-            text += f"; {copied} faixa(s) copiada(s) sem perda"
+            text += tr("; {copied} faixa(s) copiada(s) sem perda", copied=copied)
     else:
-        text = "áudio copiado sem perda"
+        text = tr("áudio copiado sem perda")
     return args, total, text
 
 
@@ -396,12 +397,12 @@ def target_bitrate(compression, info, audio_k):
     if not compression.target_mb:
         return None
     if info.duration <= 0:
-        raise RuntimeError("Duração desconhecida; use o modo por nível de qualidade.")
+        raise RuntimeError(tr("Duração desconhecida; use o modo por nível de qualidade."))
     total_k = compression.target_mb * 1024 * 1024 * 8 / 1000 * 0.97 / info.duration
     video_k = int(total_k - audio_k)
     if video_k < 150:
         minimum = (150 + audio_k) * info.duration * 1000 / 8 / 0.97 / 1024 / 1024
-        raise RuntimeError(f"Tamanho final pequeno demais para este vídeo. Mínimo aceitável: {minimum:.0f} MB.")
+        raise RuntimeError(tr("Tamanho final pequeno demais para este vídeo. Mínimo aceitável: {minimum:.0f} MB.", minimum=minimum))
     return video_k
 
 
@@ -424,13 +425,13 @@ def measure_vmaf(encoded, reference, stop, *, start=None, length=None, progress=
 
 
 def loss_report(info, compression, audio_text, subs_kept, subs_dropped):
-    items = [f"resolução {info.width}×{info.height} e {info.fps:.3g} fps mantidas".replace(".", ","), audio_text]
+    items = [tr("resolução {width}×{height} e {fps:.3g} fps mantidas", width=info.width, height=info.height, fps=info.fps).replace(".", ","), audio_text]
     if high_depth(info) and compression.codec == "h264_nvenc":
-        items.append("cor reduzida de 10 para 8 bits (HDR não preservado)")
+        items.append(tr("cor reduzida de 10 para 8 bits (HDR não preservado)"))
     if subs_kept:
-        items.append(f"{subs_kept} legenda(s) mantida(s)")
+        items.append(tr("{subs_kept} legenda(s) mantida(s)", subs_kept=subs_kept))
     if subs_dropped:
-        items.append(f"{subs_dropped} legenda(s) em imagem não incluída(s)")
+        items.append(tr("{subs_dropped} legenda(s) em imagem não incluída(s)", subs_dropped=subs_dropped))
     return items
 
 
@@ -439,7 +440,7 @@ REPORT_LOCK = Lock()
 
 def write_report(folder, line):
     with REPORT_LOCK:
-        with open(folder / "relatório de compressão.txt", "a", encoding="utf-8") as report:
+        with open(folder / tr("relatório de compressão.txt"), "a", encoding="utf-8") as report:
             report.write(line + "\n")
 
 
@@ -447,11 +448,11 @@ def compress_job(job, options, stop, emit):
     if stop.is_set():
         raise Cancelled
     if job.target.exists():
-        return "Já existe. Resultado mantido."
+        return tr("Já existe. Resultado mantido.")
     compression = options.compression
     info = probe(job.source)
     if not info or info.kind != "video":
-        raise RuntimeError("O arquivo não tem faixa de vídeo.")
+        raise RuntimeError(tr("O arquivo não tem faixa de vídeo."))
     job.target.parent.mkdir(parents=True, exist_ok=True)
     audio_args, audio_k, audio_text = audio_plan(info)
     subtitle_args, subs_kept, subs_dropped = subtitle_plan(info)
@@ -471,11 +472,10 @@ def compress_job(job, options, stop, emit):
         ], stop, progress=encode_progress, duration=info.duration)
         new_size = draft.stat().st_size
         if new_size >= info.size:
-            return (f"Sem ganho: o resultado teria {human_size(new_size)} e o original tem "
-                    f"{human_size(info.size)}. O vídeo já está bem comprimido; nada foi salvo.")
+            return (tr("Sem ganho: o resultado teria {human_size} e o original tem {human_size2}. O vídeo já está bem comprimido; nada foi salvo.", human_size=human_size(new_size), human_size2=human_size(info.size)))
         quality = None
         if compression.measure:
-            emit(job, "stage", "Medindo a perda de qualidade (VMAF)…")
+            emit(job, "stage", tr("Medindo a perda de qualidade (VMAF)…"))
             frames = int(info.duration * (info.fps or 30))
             quality = measure_vmaf(draft, job.source, stop, duration=info.duration, frames=frames,
                                    progress=lambda value: emit(job, "progress", share + value * (1 - share)))
@@ -489,11 +489,11 @@ def compress_job(job, options, stop, emit):
     lost = loss_report(info, compression, audio_text, subs_kept, subs_dropped)
     if quality:
         mean, worst = quality
-        verdict = f"VMAF {mean:.1f}/100, {vmaf_verdict(mean)} (pior quadro {worst:.0f})".replace(".", ",")
+        verdict = tr("VMAF {mean:.1f}/100, {vmaf_verdict} (pior quadro {worst:.0f})", mean=mean, vmaf_verdict=vmaf_verdict(mean), worst=worst).replace(".", ",")
     else:
-        verdict = "perda não medida"
+        verdict = tr("perda não medida")
     message = f"{summary} · {verdict} · " + " · ".join(lost)
-    mode = f"alvo {compression.target_mb:g} MB" if compression.target_mb else LEVELS[compression.level][0]
+    mode = tr("alvo {target_mb:g} MB", target_mb=compression.target_mb) if compression.target_mb else LEVELS[compression.level][0]
     write_report(job.target.parent, f"{datetime.now():%d/%m/%Y %H:%M} · {job.source.name} · "
                                     f"{CODECS[compression.codec][0]} · {mode} · {message}")
     return message
@@ -503,10 +503,10 @@ def estimate(source, compression, stop, progress=None):
     """Encode short samples to predict final size and quality before compressing."""
     info = probe(source)
     if not info or info.kind != "video":
-        raise RuntimeError("Escolha um vídeo para estimar.")
+        raise RuntimeError(tr("Escolha um vídeo para estimar."))
     duration = info.duration
     if duration <= 0:
-        raise RuntimeError("Duração desconhecida.")
+        raise RuntimeError(tr("Duração desconhecida."))
     _, audio_k, _ = audio_plan(info)
     bitrate = target_bitrate(compression, info, audio_k)
     if duration <= 20:
@@ -581,14 +581,14 @@ def transcript_batch(jobs, options, stop, emit, cpu_budget):
     pending = []
     for job in jobs:
         if job.target.is_file():
-            emit(job, "ok", "Já existe. Resultado mantido.")
+            emit(job, "ok", tr("Já existe. Resultado mantido."))
         else:
             pending.append(job)
     if not pending:
         return
     if stop.is_set():
         for job in pending:
-            emit(job, "cancel", "Cancelado.")
+            emit(job, "cancel", tr("Cancelado."))
         return
     try:
         import ctranslate2
@@ -599,16 +599,16 @@ def transcript_batch(jobs, options, stop, emit, cpu_budget):
         if use_gpu:
             try:
                 workers = min(2, len(pending))
-                emit(None, "info", f"Carregando Whisper na GPU · {workers} arquivo(s) em paralelo.")
+                emit(None, "info", tr("Carregando Whisper na GPU · {workers} arquivo(s) em paralelo.", workers=workers))
                 model = WhisperModel(str(MODEL), device="cuda", compute_type="int8_float16", num_workers=workers, cpu_threads=2, local_files_only=True)
                 warm_up(model)
             except RuntimeError as error:
                 use_gpu = False
                 model = None
-                emit(None, "info", f"GPU indisponível nesta execução. Continuando na CPU. ({error})")
+                emit(None, "info", tr("GPU indisponível nesta execução. Continuando na CPU. ({error})", error=error))
         if not use_gpu:
             workers = cpu_workers
-            emit(None, "info", f"Carregando Whisper na CPU · {workers} arquivo(s) em paralelo.")
+            emit(None, "info", tr("Carregando Whisper na CPU · {workers} arquivo(s) em paralelo.", workers=workers))
             model = WhisperModel(
                 str(MODEL), device="cpu", compute_type="int8",
                 num_workers=workers, cpu_threads=max(1, min(6, cpu_budget // workers)),
@@ -637,7 +637,7 @@ def collect(futures, emit):
         try:
             emit(job, "ok", future.result())
         except Cancelled:
-            emit(job, "cancel", "Cancelado.")
+            emit(job, "cancel", tr("Cancelado."))
         except Exception as error:
             emit(job, "error", str(error))
 
@@ -646,12 +646,12 @@ def compress_batch(jobs, options, stop, emit):
     # Encoders already use every core (or the single NVENC unit), so run one at a time.
     for job in jobs:
         if stop.is_set():
-            emit(job, "cancel", "Cancelado.")
+            emit(job, "cancel", tr("Cancelado."))
             continue
         try:
             emit(job, "ok", compress_job(job, options, stop, emit))
         except Cancelled:
-            emit(job, "cancel", "Cancelado.")
+            emit(job, "cancel", tr("Cancelado."))
         except Exception as error:
             emit(job, "error", str(error))
 
@@ -664,10 +664,10 @@ def run(jobs, options, stop: Event, emit):
     cpu = os.cpu_count() or 4
     media_workers = min(len(media), max(1, min(6, cpu // (3 if transcripts else 2)))) if media else 0
     if media_workers:
-        emit(None, "info", f"Conversão e quadros · até {media_workers} tarefas em paralelo.")
+        emit(None, "info", tr("Conversão e quadros · até {media_workers} tarefas em paralelo.", media_workers=media_workers))
     if compressions:
         codec = CODECS[options.compression.codec][0]
-        emit(None, "info", f"Compressão · {codec} · um vídeo por vez.")
+        emit(None, "info", tr("Compressão · {codec} · um vídeo por vez.", codec=codec))
     with ThreadPoolExecutor(max_workers=media_workers + bool(transcripts) + bool(compressions)) as pool:
         transcript_task = pool.submit(transcript_batch, transcripts, options, stop, emit, max(1, cpu - media_workers)) if transcripts else None
         compress_task = pool.submit(compress_batch, compressions, options, stop, emit) if compressions else None

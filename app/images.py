@@ -7,13 +7,14 @@ import subprocess
 import tempfile
 
 import backend
+from i18n import tr
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".avif",
                     ".heic", ".heif"}
-OUTPUTS = {"keep": "Manter o formato", "jpg": "JPG", "webp": "WebP", "avif": "AVIF", "png": "PNG"}
-QUALITIES = {"high": ("Alta", 90), "balanced": ("Equilibrada", 80), "small": ("Pequena", 68)}
-WIDTHS = {"0": "Tamanho original", "3840": "Até 3840 px (4K)", "2560": "Até 2560 px", "1920": "Até 1920 px (Full HD)",
-          "1280": "Até 1280 px", "1080": "Até 1080 px (Instagram)"}
+OUTPUTS = {"keep": tr("Manter o formato"), "jpg": "JPG", "webp": "WebP", "avif": "AVIF", "png": "PNG"}
+QUALITIES = {"high": (tr("Alta"), 90), "balanced": (tr("Equilibrada"), 80), "small": (tr("Pequena"), 68)}
+WIDTHS = {"0": tr("Tamanho original"), "3840": tr("Até 3840 px (4K)"), "2560": tr("Até 2560 px"), "1920": tr("Até 1920 px (Full HD)"),
+          "1280": tr("Até 1280 px"), "1080": tr("Até 1080 px (Instagram)")}
 SAVE_AS = {"jpg": "JPEG", "webp": "WEBP", "avif": "AVIF", "png": "PNG", "gif": "GIF", "tiff": "TIFF"}
 
 
@@ -131,9 +132,9 @@ def compress(path, folder, options):
     same_format = destination.suffix.lower() == path.suffix.lower()
     if len(data) >= original and same_format and not resized:
         shutil.copy2(path, destination)
-        return destination, original, original, "já estava otimizada · cópia mantida"
+        return destination, original, original, tr("já estava otimizada · cópia mantida")
     destination.write_bytes(data)
     note = f"{fmt.upper()} {QUALITIES[options.quality][0].lower()}" if fmt in ("jpg", "webp", "avif") else fmt.upper()
     if resized:
-        note += f" · reduzida para {options.max_width} px"
+        note += tr(" · reduzida para {max_width} px", max_width=options.max_width)
     return destination, original, len(data), note

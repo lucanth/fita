@@ -4,21 +4,22 @@ import subprocess
 import tempfile
 
 import backend
+from i18n import tr
 
 AUDIO_TARGETS = {
     "mp3": ("MP3 · 320 kbps", ["-c:a", "libmp3lame", "-b:a", "320k"]),
-    "wav": ("WAV · 16 bits", ["-c:a", "pcm_s16le"]),
-    "m4a": ("M4A · AAC 256 kbps", ["-c:a", "aac", "-b:a", "256k"]),
-    "ogg": ("OGG · Vorbis", ["-c:a", "libvorbis", "-q:a", "6"]),
-    "opus": ("Opus · 160 kbps", ["-c:a", "libopus", "-b:a", "160k"]),
-    "flac": ("FLAC · sem perda", ["-c:a", "flac"]),
+    "wav": (tr("WAV · 16 bits"), ["-c:a", "pcm_s16le"]),
+    "m4a": (tr("M4A · AAC 256 kbps"), ["-c:a", "aac", "-b:a", "256k"]),
+    "ogg": (tr("OGG · Vorbis"), ["-c:a", "libvorbis", "-q:a", "6"]),
+    "opus": (tr("Opus · 160 kbps"), ["-c:a", "libopus", "-b:a", "160k"]),
+    "flac": (tr("FLAC · sem perda"), ["-c:a", "flac"]),
 }
 VIDEO_TARGETS = {
-    "mp4": "MP4 · abre em tudo",
+    "mp4": tr("MP4 · abre em tudo"),
     "mkv": "MKV",
     "mov": "MOV",
     "webm": "WEBM",
-    "gif": "GIF animado",
+    "gif": tr("GIF animado"),
 }
 # Codec names as PyAV reports them (decoder names included).
 MP4_VIDEO = {"h264", "hevc"}
@@ -36,7 +37,7 @@ def targets_for(kind):
     audio = {key: label for key, (label, _) in AUDIO_TARGETS.items()}
     if kind == "audio":
         return audio
-    return {**VIDEO_TARGETS, **{key: f"Só áudio · {label}" for key, label in audio.items()}}
+    return {**VIDEO_TARGETS, **{key: tr("Só áudio · {label}", label=label) for key, label in audio.items()}}
 
 
 def nvenc_available():
@@ -74,17 +75,17 @@ def video_plan(info, target):
     """Return (ffmpeg args after input, short description)."""
     maps = ["-map", "0:V:0?", "-map", "0:a?"]
     if target == "mkv":
-        return ["-map", "0", "-c", "copy"], "copiado sem perda"
+        return ["-map", "0", "-c", "copy"], tr("copiado sem perda")
     if target == "gif":
         width = min(info.width or 480, 480)
         graph = (f"fps=12,scale={width}:-1:flags=lanczos,split[a][b];"
                  f"[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4")
-        return ["-filter_threads", "2", "-filter_complex", graph, "-an", "-loop", "0"], f"GIF {width}px, 12 fps"
+        return ["-filter_threads", "2", "-filter_complex", graph, "-an", "-loop", "0"], tr("GIF {width}px, 12 fps", width=width)
     if target == "webm":
         copy = info.video_codec in WEBM_VIDEO
         video = ["-c:v", "copy"] if copy else ["-c:v", "libsvtav1", "-preset", "8", "-crf", "30"]
         audio = audio_copy_or(info, WEBM_AUDIO, ["libopus", "-b:a", "160k"])
-        return [*maps, *video, *audio, *CPU], "vídeo copiado" if copy else "vídeo recodificado em AV1"
+        return [*maps, *video, *audio, *CPU], tr("vídeo copiado") if copy else tr("vídeo recodificado em AV1")
     allowed = MP4_VIDEO if target == "mp4" else MOV_VIDEO
     copy = info.video_codec in allowed
     video = ["-c:v", "copy"] if copy else h264_args(info)
@@ -93,7 +94,7 @@ def video_plan(info, target):
     audio = audio_copy_or(info, backend.MP4_AUDIO, ["aac", "-b:a", "256k"])
     subs, _, _ = backend.subtitle_plan(info)
     return ([*maps, *video, *audio, *subs, "-movflags", "+faststart"],
-            "copiado sem perda (instantâneo)" if copy else "vídeo recodificado em H.264")
+            tr("copiado sem perda (instantâneo)") if copy else tr("vídeo recodificado em H.264"))
 
 
 def unique(path):
@@ -111,17 +112,17 @@ def convert(source, info, target, folder, stop, progress=None):
     destination = unique(folder / f"{source.stem}.{target}")
     if target in AUDIO_TARGETS:
         if not info.audio:
-            raise RuntimeError("O arquivo não tem faixa de áudio.")
+            raise RuntimeError(tr("O arquivo não tem faixa de áudio."))
         codec = info.audio[0][0]
         if codec in SAME_AUDIO.get(target, ()):
             args = ["-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "0", "-c:a", "copy"]
-            description = "áudio copiado sem perda"
+            description = tr("áudio copiado sem perda")
         else:
             args = ["-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "0", *AUDIO_TARGETS[target][1]]
             description = AUDIO_TARGETS[target][0]
     else:
         if info.kind != "video":
-            raise RuntimeError("Áudio não vira vídeo. Escolha um formato de áudio.")
+            raise RuntimeError(tr("Áudio não vira vídeo. Escolha um formato de áudio."))
         args, description = video_plan(info, target)
     with tempfile.TemporaryDirectory(prefix=".fita-", dir=folder) as staging:
         draft = Path(staging) / destination.name
@@ -136,7 +137,7 @@ def convert(source, info, target, folder, stop, progress=None):
                 draft.unlink(missing_ok=True)
                 backend.run_ffmpeg(["-i", str(source), *args, str(draft)], stop, progress=progress,
                                    duration=info.duration)
-                description = "vídeo recodificado em H.264"
+                description = tr("vídeo recodificado em H.264")
             else:
                 raise
         if stop.is_set():

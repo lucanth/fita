@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 import urllib.request
 
 import backend
+from i18n import tr
 
 HOSTS = ("instagram.com", "instagr.am")
 POST = re.compile(r"/(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)")
@@ -123,7 +124,7 @@ def download_photos(url, folder, ytdlp, stop, emit):
             candidates.append(entry["thumbnail"])
         if not candidates:
             continue
-        emit("stage", f"Baixando foto {index} de {len(entries)}…")
+        emit("stage", tr("Baixando foto {index} de {count}…", index=index, count=len(entries)))
         data = best_image(candidates)
         if not data:
             continue
@@ -183,8 +184,8 @@ def download_profile_picture(url, folder, stop, emit):
     import facebook
 
     user = username(url)
-    emit("title", f"@{user} · foto de perfil")
-    emit("stage", "Abrindo o perfil…")
+    emit("title", tr("@{user} · foto de perfil", user=user))
+    emit("stage", tr("Abrindo o perfil…"))
     dom = html.unescape(facebook.render(f"https://www.instagram.com/{user}/", stop) or "")
     picture = None
     for tag in re.findall(r"<img\b[^>]*>", dom):
@@ -194,12 +195,12 @@ def download_profile_picture(url, folder, stop, emit):
             picture = src.group(1)
             break
     if not picture:
-        raise RuntimeError(f"Não achei a foto de perfil de @{user} (perfil inexistente ou o Instagram pediu login).")
+        raise RuntimeError(tr("Não achei a foto de perfil de @{user} (perfil inexistente ou o Instagram pediu login).", user=user))
     if stop.is_set():
         raise backend.Cancelled
-    emit("stage", "Baixando a foto de perfil…")
+    emit("stage", tr("Baixando a foto de perfil…"))
     data = fetch(picture)
-    emit("stage", "Procurando a foto de perfil em alta…")
+    emit("stage", tr("Procurando a foto de perfil em alta…"))
     try:
         data = threads_picture(user, data, stop) or data
     except backend.Cancelled:

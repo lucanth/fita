@@ -7,6 +7,7 @@ import tkinter as tk
 import components
 import ui_kit
 from ui_kit import BG, ERROR, MUTED
+from i18n import tr
 
 
 def _size(value):
@@ -14,11 +15,11 @@ def _size(value):
 
 
 class ComponentDialog(tk.Toplevel):
-    def __init__(self, root, groups, *, decline="Agora não", note=""):
+    def __init__(self, root, groups, *, decline=tr("Agora não"), note=""):
         super().__init__(root, bg=BG, padx=26, pady=22)
         self.groups, self.result = groups, False
         self.stop, self.events = Event(), Queue()
-        self.title("Fita · componentes")
+        self.title(tr("Fita · componentes"))
         self.resizable(False, False)
         self.transient(root)
         try:
@@ -26,10 +27,10 @@ class ComponentDialog(tk.Toplevel):
         except tk.TclError:
             pass
         total = sum(components.GROUPS[g]["size"] for g in groups)
-        ui_kit.text(self, "Download necessário", 15, bold=True).pack(anchor="w")
-        lines = [f"•  {components.GROUPS[g]['title']} — para {components.GROUPS[g]['why']}" for g in groups]
+        ui_kit.text(self, tr("Download necessário"), 15, bold=True).pack(anchor="w")
+        lines = [tr("•  {title} — para {why}", title=components.GROUPS[g]['title'], why=components.GROUPS[g]['why']) for g in groups]
         body = "\n".join(lines)
-        body += f"\n\nTamanho do download: {_size(total)}. É feito uma vez só, direto das fontes oficiais."
+        body += tr("\n\nTamanho do download: {value}. É feito uma vez só, direto das fontes oficiais.", value=_size(total))
         if note:
             body += f"\n{note}"
         ui_kit.text(self, body, 10, color=MUTED, wraplength=470).pack(anchor="w", pady=(8, 14))
@@ -41,7 +42,7 @@ class ComponentDialog(tk.Toplevel):
         buttons.pack(side="bottom", anchor="e", pady=(16, 0))
         self.cancel_button = ui_kit.button(buttons, decline, self.close)
         self.cancel_button.pack(side="right")
-        self.ok_button = ui_kit.button(buttons, "Baixar agora", self.start, primary=True)
+        self.ok_button = ui_kit.button(buttons, tr("Baixar agora"), self.start, primary=True)
         self.ok_button.pack(side="right", padx=(0, 10))
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.update_idletasks()
@@ -53,10 +54,10 @@ class ComponentDialog(tk.Toplevel):
 
     def start(self):
         self.ok_button.configure(state="disabled")
-        self.cancel_button.configure(text="Cancelar")
+        self.cancel_button.configure(text=tr("Cancelar"))
         self.bar.pack(anchor="w")
         self.status_label.pack(anchor="w", pady=(6, 0))
-        self.status.set("Conectando…")
+        self.status.set(tr("Conectando…"))
         Thread(target=self.work, daemon=True).start()
         self.after(100, self.pump)
 
@@ -88,9 +89,9 @@ class ComponentDialog(tk.Toplevel):
                     return
                 else:
                     self.status_label.configure(fg=ERROR)
-                    self.status.set(f"Falhou: {text}")
-                    self.ok_button.configure(state="normal", text="Tentar de novo")
-                    self.cancel_button.configure(text="Fechar")
+                    self.status.set(tr("Falhou: {text}", text=text))
+                    self.ok_button.configure(state="normal", text=tr("Tentar de novo"))
+                    self.cancel_button.configure(text=tr("Fechar"))
                     self.status_label.configure(fg=ERROR)
                     return
         except Empty:
@@ -100,7 +101,7 @@ class ComponentDialog(tk.Toplevel):
     def close(self):
         if str(self.ok_button["state"]) == "disabled":
             self.stop.set()  # the worker raises Cancelled; pump() closes the window
-            self.status.set("Cancelando…")
+            self.status.set(tr("Cancelando…"))
         else:
             self.destroy()
 
@@ -122,5 +123,5 @@ def offer_gpu(root):
     if components.installed("gpu") or not components.nvidia_present() or getattr(root, "_fita_gpu_asked", False):
         return
     root._fita_gpu_asked = True
-    require(root, ["gpu"], decline="Usar só a CPU",
-            note="Opcional: sem isso a transcrição usa a CPU (funciona, mas é bem mais lenta).")
+    require(root, ["gpu"], decline=tr("Usar só a CPU"),
+            note=tr("Opcional: sem isso a transcrição usa a CPU (funciona, mas é bem mais lenta)."))

@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 import urllib.request
 import zipfile
+from i18n import tr
 
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / "media"
@@ -31,14 +32,14 @@ USER_AGENT = "Fita (https://github.com/rajadomesmo/fita)"
 FFMPEG_ASSET = re.compile(r"^ffmpeg-n(\d+(?:\.\d+)*)-latest-win64-gpl-shared-[\d.]+\.zip$")
 
 GROUPS = {
-    "base": {"title": "FFmpeg, yt-dlp e ExifTool", "size": 130_000_000,
-             "why": "converter, comprimir, baixar e ler metadados"},
-    "transcription": {"title": "Transcrição (Whisper large-v3-turbo)",
+    "base": {"title": tr("FFmpeg, yt-dlp e ExifTool"), "size": 130_000_000,
+             "why": tr("converter, comprimir, baixar e ler metadados")},
+    "transcription": {"title": tr("Transcrição (Whisper large-v3-turbo)"),
                       "size": sum(w["size"] for w in LOCK["transcription"])
                       + sum(f["size"] for f in LOCK["model"]["files"]),
-                      "why": "transcrever vídeo e áudio offline"},
-    "gpu": {"title": "Aceleração NVIDIA (cuBLAS e cuDNN)", "size": sum(w["size"] for w in LOCK["gpu"]),
-            "why": "transcrever várias vezes mais rápido na placa NVIDIA"},
+                      "why": tr("transcrever vídeo e áudio offline")},
+    "gpu": {"title": tr("Aceleração NVIDIA (cuBLAS e cuDNN)"), "size": sum(w["size"] for w in LOCK["gpu"]),
+            "why": tr("transcrever várias vezes mais rápido na placa NVIDIA")},
 }
 
 
@@ -150,7 +151,7 @@ def download(url, target, progress, sha256=None):
                 digest.update(chunk)
         if digest.hexdigest() != sha256:
             partial.unlink()
-            raise RuntimeError(f"Download corrompido ({target.name}). Tente de novo.")
+            raise RuntimeError(tr("Download corrompido ({name}). Tente de novo.", name=target.name))
     partial.replace(target)
     return target
 
@@ -175,7 +176,7 @@ def _ffmpeg_asset():
     assets = [(tuple(int(p) for p in m.group(1).split(".")), a) for a in release["assets"]
               if (m := FFMPEG_ASSET.match(a["name"]))]
     if not assets:
-        raise RuntimeError("Não achei o FFmpeg para Windows no BtbN/FFmpeg-Builds.")
+        raise RuntimeError(tr("Não achei o FFmpeg para Windows no BtbN/FFmpeg-Builds."))
     return max(assets, key=lambda item: item[0])[1]
 
 
@@ -225,14 +226,14 @@ def install_transcription(work, callback, stop):
     progress = Progress(sum(w["size"] for w in wheels) + sum(f["size"] for f in files), callback, stop)
     staged = work / "lib"
     for wheel in wheels:
-        progress.step(f"Pacote {wheel['name']}")
+        progress.step(tr("Pacote {name}", name=wheel['name']))
         archive = download(wheel["url"], work / wheel["url"].rsplit("/", 1)[-1], progress, wheel["sha256"])
         with zipfile.ZipFile(archive) as bundle:
             bundle.extractall(staged)
         archive.unlink()
     model = work / "turbo"
     for item in files:
-        progress.step(f"Modelo {item['name']}")
+        progress.step(tr("Modelo {name}", name=item['name']))
         download(item["url"], model / item["name"], progress, item["sha256"])
     LIB.mkdir(exist_ok=True)
     for item in staged.iterdir():

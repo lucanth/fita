@@ -11,10 +11,11 @@ from threading import Thread
 import backend
 import facebook
 import instagram
+from i18n import tr
 
 YTDLP = backend.ROOT / "media" / "yt-dlp.exe"
-MODES = {"auto": "Vídeo + áudio", "audio": "Só áudio", "mute": "Só vídeo (sem som)"}
-QUALITIES = {"best": "Melhor disponível", "2160": "4K (2160p)", "1440": "1440p", "1080": "1080p",
+MODES = {"auto": tr("Vídeo + áudio"), "audio": tr("Só áudio"), "mute": tr("Só vídeo (sem som)")}
+QUALITIES = {"best": tr("Melhor disponível"), "2160": "4K (2160p)", "1440": "1440p", "1080": "1080p",
              "720": "720p", "480": "480p", "360": "360p"}
 AUDIO_FORMATS = {"mp3": "MP3 320 kbps", "m4a": "M4A (AAC)", "opus": "Opus", "wav": "WAV"}
 PROGRESS = "FITA|"
@@ -101,29 +102,29 @@ def command(url, options, folder):
 def friendly_error(lines):
     text = "\n".join(lines)
     checks = [
-        ("Unsupported URL", "Site ou link não suportado."),
-        ("is not a valid URL", "Link inválido."),
-        ("Private video", "Vídeo privado."),
-        ("Video unavailable", "Vídeo indisponível ou removido."),
-        ("This video is unavailable", "Vídeo indisponível ou removido."),
-        ("HTTP Error 404", "Link não encontrado (404)."),
-        ("HTTP Error 429", "O site limitou os downloads (muitas requisições). Tente de novo em alguns minutos."),
-        ("Requested format is not available", "Qualidade pedida não existe para este vídeo. Escolha \"Melhor disponível\"."),
-        ("No video formats found", "Nenhum vídeo encontrado neste link."),
-        ("No video found", "Nenhum vídeo encontrado: post apagado, privado ou só para quem está logado."),
-        ("No video could be found", "Este post não tem vídeo."),
-        ("There is no video in this post", "Este post não tem vídeo."),
-        ("IP address is blocked", "O site bloqueou o acesso a este post a partir do seu IP ou país."),
-        ("Sign in to confirm", "O YouTube pediu confirmação. Atualize o baixador e tente de novo."),
-        ("login required", "O site pediu login para este conteúdo."),
-        ("Unable to resolve", "Sem internet ou site fora do ar."),
-        ("getaddrinfo failed", "Sem internet ou site fora do ar."),
+        ("Unsupported URL", tr("Site ou link não suportado.")),
+        ("is not a valid URL", tr("Link inválido.")),
+        ("Private video", tr("Vídeo privado.")),
+        ("Video unavailable", tr("Vídeo indisponível ou removido.")),
+        ("This video is unavailable", tr("Vídeo indisponível ou removido.")),
+        ("HTTP Error 404", tr("Link não encontrado (404).")),
+        ("HTTP Error 429", tr("O site limitou os downloads (muitas requisições). Tente de novo em alguns minutos.")),
+        ("Requested format is not available", tr("Qualidade pedida não existe para este vídeo. Escolha \"Melhor disponível\".")),
+        ("No video formats found", tr("Nenhum vídeo encontrado neste link.")),
+        ("No video found", tr("Nenhum vídeo encontrado: post apagado, privado ou só para quem está logado.")),
+        ("No video could be found", tr("Este post não tem vídeo.")),
+        ("There is no video in this post", tr("Este post não tem vídeo.")),
+        ("IP address is blocked", tr("O site bloqueou o acesso a este post a partir do seu IP ou país.")),
+        ("Sign in to confirm", tr("O YouTube pediu confirmação. Atualize o baixador e tente de novo.")),
+        ("login required", tr("O site pediu login para este conteúdo.")),
+        ("Unable to resolve", tr("Sem internet ou site fora do ar.")),
+        ("getaddrinfo failed", tr("Sem internet ou site fora do ar.")),
     ]
     for needle, message in checks:
         if needle.lower() in text.lower():
             return message
     errors = [line.removeprefix("ERROR: ") for line in lines if line.startswith("ERROR")]
-    return (errors[-1] if errors else (lines[-1] if lines else "Falha no download."))[:300]
+    return (errors[-1] if errors else (lines[-1] if lines else tr("Falha no download.")))[:300]
 
 
 def strip_audio(path, stop):
@@ -158,7 +159,7 @@ def download(url, options, folder, stop, emit):
         try:
             return download_media(url, options, folder, stop, emit)
         except RuntimeError:
-            raise RuntimeError("Nenhuma foto ou vídeo público encontrado neste post do Facebook.") from None
+            raise RuntimeError(tr("Nenhuma foto ou vídeo público encontrado neste post do Facebook.")) from None
     return download_media(url, options, folder, stop, emit)
 
 
@@ -170,10 +171,10 @@ def download_media(url, options, folder, stop, emit):
     with tempfile.TemporaryDirectory(prefix=".fita-audio-", dir=folder) as staging:
         results = []
         for path in fetch(url, options, Path(staging), stop, emit):
-            emit("stage", f"Convertendo para {options.audio_format.upper()}…")
+            emit("stage", tr("Convertendo para {upper}…", upper=options.audio_format.upper()))
             info = backend.probe(path)
             if not info or not info.audio:
-                raise RuntimeError("O link não tem faixa de áudio.")
+                raise RuntimeError(tr("O link não tem faixa de áudio."))
             target = folder / path.relative_to(staging).parent
             output, _ = converter.convert(path, info, options.audio_format, target, stop)
             results.append(output)
@@ -186,7 +187,7 @@ def make_compatible(path, stop, emit):
     if not info or info.kind != "video" or info.video_codec in ("h264", "hevc"):
         return path
     import converter
-    emit("stage", "Convertendo para H.264 (abre em tudo)…")
+    emit("stage", tr("Convertendo para H.264 (abre em tudo)…"))
     with tempfile.TemporaryDirectory(prefix=".fita-h264-", dir=path.parent) as staging:
         output, _ = converter.convert(path, info, "mp4", Path(staging), stop)
         target = path.with_suffix(".mp4")
@@ -210,7 +211,7 @@ def existing(path, folder):
 
 def fetch(url, options, folder, stop, emit):
     if not YTDLP.is_file():
-        raise RuntimeError("yt-dlp.exe não encontrado na pasta media.")
+        raise RuntimeError(tr("yt-dlp.exe não encontrado na pasta media."))
     files, tail = [], []
     with tempfile.TemporaryFile() as errors:
         # UTF-8 output: with the console code page, titles with symbols (｜, emoji) came back as "?" and the
@@ -232,7 +233,7 @@ def fetch(url, options, folder, stop, emit):
                 elif line.startswith("FILE|"):
                     files.append(Path(line[5:]))
                 elif line.startswith(("[Merger]", "[ExtractAudio]", "[VideoConvertor]", "[FixupM3u8]")):
-                    emit("stage", "Finalizando…")
+                    emit("stage", tr("Finalizando…"))
                 elif line:
                     tail.append(line)
                     del tail[:-20]
@@ -257,7 +258,7 @@ def fetch(url, options, folder, stop, emit):
             if info and info.audio:
                 strip_audio(path, stop)
     if not files:
-        raise RuntimeError("O site não entregou nenhum arquivo.")
+        raise RuntimeError(tr("O site não entregou nenhum arquivo."))
     return files
 
 
@@ -279,10 +280,10 @@ def update_tool():
     lines = [line.strip() for line in (result.stdout + result.stderr).splitlines() if line.strip()]
     for line in reversed(lines):
         if "up to date" in line.lower() or "já" in line.lower():
-            return "O baixador já está na versão mais nova."
+            return tr("O baixador já está na versão mais nova.")
         if "updated" in line.lower():
-            return "Baixador atualizado. " + line
-    return lines[-1] if lines else "Atualização concluída."
+            return tr("Baixador atualizado. ") + line
+    return lines[-1] if lines else tr("Atualização concluída.")
 
 
 def version():

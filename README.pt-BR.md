@@ -24,11 +24,13 @@ O **Fita** é um app gratuito e open source para Windows que junta as tarefas de
 
 Sem conta, sem login, sem anúncios, sem telemetria. Os arquivos não saem do seu computador.
 
+A interface está em **português, inglês e espanhol** (troque no rodapé da barra lateral; na primeira abertura o Fita segue o idioma do Windows).
+
 <p align="center"><img src="docs/img/processar.png" alt="Fita - aba Processar" width="90%"></p>
 
 ## Baixar
 
-1. Baixe o **`Fita-vX.Y.Z-win64.zip`** (cerca de 22 MB) na [versão mais recente](https://github.com/rajadomesmo/fita/releases/latest).
+1. Baixe o **`Fita-vX.Y.Z-win64.zip`** (cerca de 21 MB) na [versão mais recente](https://github.com/rajadomesmo/fita/releases/latest).
 2. Extraia o zip inteiro onde quiser (Área de Trabalho, Documentos, pen drive — sem instalador e sem permissão de administrador).
 3. Abra o **`Fita.exe`**.
 
@@ -63,7 +65,7 @@ Dá para arrastar arquivos (ou links, na aba Baixar) para qualquer tela e trocar
 
 ## Como o Fita fica leve
 
-O zip tem só o app, uma cópia própria do Python 3.12 e algumas bibliotecas pequenas (~65 MB extraído). Tudo o que é pesado vem da **fonte oficial** na primeira vez que uma função precisa, é conferido e fica guardado dentro da pasta do Fita:
+O zip tem só o app, uma cópia própria do Python 3.12 e algumas bibliotecas pequenas (~55 MB extraído). Tudo o que é pesado vem da **fonte oficial** na primeira vez que uma função precisa, é conferido e fica guardado dentro da pasta do Fita:
 
 | Componente | Tamanho | Quando | Fonte |
 |---|---|---|---|
@@ -119,8 +121,6 @@ tools/                         scripts de release e do arquivo de versões
 
 ## Próximos passos
 
-- Interface em inglês.
-- Visual novo da interface.
 - Baixar tudo de um perfil do Instagram (posts, reels, stories, destaques), com opção de só os últimos 15/30/60 dias — exige login pelos cookies do seu próprio navegador.
 
 Issues e pull requests são bem-vindos.

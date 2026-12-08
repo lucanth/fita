@@ -16,12 +16,14 @@ import ui_kit
 from ui_kit import (ACCENT, ACCENT_SOFT, BG, DARK, ERROR, FAINT, LINE, MUTED, PANEL, RAISED, SIDEBAR, TEXT,
                     HOVER, button, desktop_folder, enable_drop, text)
 from ui_kit import patterns as dialog_patterns
+import i18n
+from i18n import tr
 
 TASKS = [
-    ("md", "Transcrição", "Vídeo ou áudio → Markdown com marcações de tempo"),
-    ("audio", "Extrair áudio", "Salva ou converte a faixa de áudio"),
-    ("frames", "Extrair quadros", "Uma imagem JPG por intervalo · só vídeo"),
-    ("compress", "Comprimir vídeo", "MP4 menor com perda mínima · só vídeo"),
+    ("md", tr("Transcrição"), tr("Vídeo ou áudio → Markdown com marcações de tempo")),
+    ("audio", tr("Extrair áudio"), tr("Salva ou converte a faixa de áudio")),
+    ("frames", tr("Extrair quadros"), tr("Uma imagem JPG por intervalo · só vídeo")),
+    ("compress", tr("Comprimir vídeo"), tr("MP4 menor com perda mínima · só vídeo")),
 ]
 CODEC_LABELS = {label: key for key, (label, _) in backend.CODECS.items()}
 
@@ -44,7 +46,7 @@ class ProcessPage(tk.Frame):
         self.partial = {}
         self.output = tk.StringVar()
         self.format = tk.StringVar(value="WAV")
-        self.language = tk.StringVar(value="Detectar")
+        self.language = tk.StringVar(value=tr("Detectar"))
         self.interval = tk.StringVar(value="0,1")
         self.cpu_only = tk.BooleanVar()
         self.level = tk.IntVar(value=1)
@@ -53,8 +55,8 @@ class ProcessPage(tk.Frame):
         self.target_mb = tk.StringVar()
         self.measure = tk.BooleanVar(value=True)
         self.task_vars = {key: tk.BooleanVar(value=key == "md") for key, _, _ in TASKS}
-        self.input_count = tk.StringVar(value="Nenhum arquivo")
-        self.status = tk.StringVar(value="Adicione vídeos ou áudios para começar.")
+        self.input_count = tk.StringVar(value=tr("Nenhum arquivo"))
+        self.status = tk.StringVar(value=tr("Adicione vídeos ou áudios para começar."))
         self.percent = tk.StringVar()
         self.level_hint = tk.StringVar()
         self.estimate_text = tk.StringVar()
@@ -92,8 +94,8 @@ class ProcessPage(tk.Frame):
         body = self
         head = tk.Frame(body, bg=BG)
         head.pack(fill="x", pady=(0, 16))
-        text(head, "Processar", 20, bold=True).pack(anchor="w")
-        text(head, "Transcrição, áudio, quadros e compressão de vídeo · tudo offline", 10,
+        text(head, tr("Processar"), 20, bold=True).pack(anchor="w")
+        text(head, tr("Transcrição, áudio, quadros e compressão de vídeo · tudo offline"), 10,
              color=MUTED).pack(anchor="w", pady=(2, 0))
 
         columns = tk.Frame(body, bg=BG)
@@ -109,16 +111,15 @@ class ProcessPage(tk.Frame):
         self.build_tasks(right)
 
     def build_files(self, body):
-        files, head = self.panel(body, "1", "Arquivos", self.input_count)
+        files, head = self.panel(body, "1", tr("Arquivos"), self.input_count)
         actions = tk.Frame(files, bg=PANEL)
         actions.pack(fill="x", pady=(0, 8))
-        for label, action in [("Adicionar arquivos", self.add_files), ("Adicionar pasta", self.add_folder),
-                              ("Remover seleção", self.remove_files)]:
+        for label, action in [(tr("Adicionar arquivos"), self.add_files), (tr("Adicionar pasta"), self.add_folder),
+                              (tr("Remover seleção"), self.remove_files)]:
             self.remember(button(actions, label, action, small=True)).pack(side="left", padx=(0, 7))
-        text(files, "Arraste vídeos e áudios para cá. Clique em um vídeo para usá-lo na estimativa.", 8,
+        text(files, tr("Arraste vídeos e áudios para cá. Clique em um vídeo para usá-lo na estimativa."), 8,
              color=FAINT, bg=PANEL).pack(side="bottom", fill="x", pady=(6, 0))
-        area = tk.Frame(files, bg=BG, highlightthickness=1, highlightbackground=LINE)
-        area.pack(fill="x")
+        _, area = ui_kit.tile(files, fill=BG, padx=0, pady=0)
         scrollbar = ttk.Scrollbar(area, orient="vertical", style="Fita.Vertical.TScrollbar")
         self.tree = ttk.Treeview(area, columns=("kind", "duration", "size"), style="Fita.Treeview",
                                  selectmode="extended", height=6)
@@ -132,10 +133,10 @@ class ProcessPage(tk.Frame):
             scrollbar.set(first, last)
 
         self.tree.configure(yscrollcommand=autohide)
-        self.tree.heading("#0", text="Nome", anchor="w")
-        self.tree.heading("kind", text="Tipo", anchor="w")
-        self.tree.heading("duration", text="Duração", anchor="e")
-        self.tree.heading("size", text="Tamanho", anchor="e")
+        self.tree.heading("#0", text=tr("Nome"), anchor="w")
+        self.tree.heading("kind", text=tr("Tipo"), anchor="w")
+        self.tree.heading("duration", text=tr("Duração"), anchor="e")
+        self.tree.heading("size", text=tr("Tamanho"), anchor="e")
         self.tree.column("#0", stretch=True, width=260)
         self.tree.column("kind", width=95, stretch=False)
         self.tree.column("duration", width=75, stretch=False, anchor="e")
@@ -146,16 +147,12 @@ class ProcessPage(tk.Frame):
         self.tree.bind("<<TreeviewSelect>>", lambda _: self.settings_changed())
 
     def build_tasks(self, body):
-        tasks, _ = self.panel(body, "2", "O que fazer", expand=True)
+        tasks, _ = self.panel(body, "2", tr("O que fazer"), expand=True)
         self.strips = {}
         for key, title, hint in TASKS:
-            row = tk.Frame(tasks, bg=RAISED)
-            row.pack(fill="x", pady=2)
-            strip = tk.Frame(row, bg=LINE, width=3)
-            strip.pack(side="left", fill="y")
-            self.strips[key] = strip
-            block = tk.Frame(row, bg=RAISED, padx=10, pady=5)
-            block.pack(side="left", fill="x", expand=True)
+            shell, block = ui_kit.tile(tasks, padx=10, pady=4)
+            shell.pack_configure(pady=(0, 3))
+            self.strips[key] = shell
             inner = tk.Frame(block, bg=RAISED)
             inner.pack(fill="x")
             toggle = tk.Checkbutton(
@@ -167,9 +164,9 @@ class ProcessPage(tk.Frame):
             self.remember(toggle).pack(side="left")
             text(block, hint, 9, color=MUTED, bg=RAISED).pack(fill="x", padx=(24, 0))
             if key == "md":
-                self.combo(inner, self.language, ("Detectar", "Português", "Inglês", "Espanhol"), 13).pack(side="right")
+                self.combo(inner, self.language, (tr("Detectar"), tr("Português"), tr("Inglês"), tr("Espanhol")), 13).pack(side="right")
             elif key == "audio":
-                self.combo(inner, self.format, ("WAV", "MP3", "WAV + MP3"), 13).pack(side="right")
+                self.combo(inner, self.format, ("WAV", "MP3", tr("WAV + MP3")), 13).pack(side="right")
             elif key == "frames":
                 tk.Label(inner, text="s", bg=RAISED, fg=MUTED, font=(ui_kit.FONT, 10)).pack(side="right", padx=(6, 0))
                 self.combo(inner, self.interval, ("0,1", "0,2", "0,5", "1", "2", "5"), 9).pack(side="right")
@@ -179,15 +176,17 @@ class ProcessPage(tk.Frame):
         self.tasks_changed()
 
     def build_compress(self, parent):
-        box = tk.Frame(parent, bg=RAISED, padx=13, pady=10)
+        shell = ui_kit.GlassTile(parent)
+        box = shell.inner
+        box.configure(padx=13, pady=10)
         top = tk.Frame(box, bg=RAISED)
         top.pack(fill="x")
-        mode_level = tk.Radiobutton(top, text="Por nível", value="level", variable=self.size_mode,
+        mode_level = tk.Radiobutton(top, text=tr("Por nível"), value="level", variable=self.size_mode,
                                     bg=RAISED, fg=TEXT, selectcolor=BG, activebackground=RAISED,
                                     activeforeground=ACCENT, font=(ui_kit.FONT, 9, "bold"), highlightthickness=0)
         self.remember(mode_level).pack(side="left", padx=(0, 10))
         self.segments = {}
-        text(top, "quanto maior o nível, menor o arquivo", 9, color=FAINT, bg=RAISED).pack(side="left")
+        text(top, tr("quanto maior o nível, menor o arquivo"), 9, color=FAINT, bg=RAISED).pack(side="left")
         segment_row = tk.Frame(box, bg=LINE, padx=1, pady=1)
         segment_row.pack(fill="x", pady=(6, 0))
         for level, (name, _) in backend.LEVELS.items():
@@ -198,7 +197,7 @@ class ProcessPage(tk.Frame):
             self.segments[level] = cell
         middle = tk.Frame(box, bg=RAISED)
         middle.pack(fill="x", pady=(8, 0))
-        mode_size = tk.Radiobutton(middle, text="Tamanho final", value="size", variable=self.size_mode,
+        mode_size = tk.Radiobutton(middle, text=tr("Tamanho final"), value="size", variable=self.size_mode,
                                    bg=RAISED, fg=TEXT, selectcolor=BG, activebackground=RAISED,
                                    activeforeground=ACCENT, font=(ui_kit.FONT, 9, "bold"), highlightthickness=0)
         self.remember(mode_size).pack(side="left")
@@ -207,31 +206,31 @@ class ProcessPage(tk.Frame):
                          highlightcolor=ACCENT, justify="right")
         self.remember(entry).pack(side="left", ipady=3, padx=(6, 4))
         entry.bind("<FocusIn>", lambda _: self.size_mode.set("size"))
-        text(middle, "MB por vídeo", 9, color=MUTED, bg=RAISED).pack(side="left")
+        text(middle, tr("MB por vídeo"), 9, color=MUTED, bg=RAISED).pack(side="left")
         self.remember(tk.Checkbutton(
-            middle, text="Medir perda (VMAF)", variable=self.measure, bg=RAISED, fg=MUTED, selectcolor=BG,
+            middle, text=tr("Medir perda (VMAF)"), variable=self.measure, bg=RAISED, fg=MUTED, selectcolor=BG,
             activebackground=RAISED, activeforeground=TEXT, font=(ui_kit.FONT, 9), highlightthickness=0,
         )).pack(side="right")
         tk.Label(box, textvariable=self.level_hint, bg=RAISED, fg=MUTED, anchor="w", justify="left",
                  font=(ui_kit.FONT, 9), wraplength=500).pack(fill="x", pady=(6, 0))
         bottom = tk.Frame(box, bg=ACCENT_SOFT, padx=10, pady=7)
         bottom.pack(fill="x", pady=(8, 0))
-        self.estimate_button = self.remember(button(bottom, "Estimar tamanho e perda", self.estimate, small=True))
+        self.estimate_button = self.remember(button(bottom, tr("Estimar tamanho e perda"), self.estimate, small=True))
         self.estimate_button.pack(side="left")
         tk.Label(bottom, textvariable=self.estimate_text, bg=ACCENT_SOFT, fg=TEXT, anchor="w", justify="left",
                  font=(ui_kit.FONT, 9), wraplength=330).pack(side="left", fill="x", expand=True, padx=(10, 0))
-        return box
+        return shell
 
     def build_output(self, body):
-        output, _ = self.panel(body, "3", "Pasta de saída")
+        output, _ = self.panel(body, "3", tr("Pasta de saída"))
         row = tk.Frame(output, bg=PANEL)
         row.pack(fill="x")
         field = tk.Entry(row, textvariable=self.output, bg=BG, fg=TEXT, insertbackground=TEXT,
                          relief="flat", font=(ui_kit.FONT, 10), highlightthickness=1, highlightbackground=LINE,
                          highlightcolor=ACCENT)
         self.remember(field).pack(side="left", fill="x", expand=True, ipady=6, padx=(0, 8))
-        self.remember(button(row, "Escolher", self.choose_output, small=True)).pack(side="left")
-        self.open_button = button(row, "Abrir", self.open_output, small=True)
+        self.remember(button(row, tr("Escolher"), self.choose_output, small=True)).pack(side="left")
+        self.open_button = button(row, tr("Abrir"), self.open_output, small=True)
         self.open_button.pack(side="left", padx=(7, 0))
         self.open_button.configure(state="disabled")
 
@@ -240,13 +239,13 @@ class ProcessPage(tk.Frame):
         bottom.pack(fill="both", expand=True)
         controls = tk.Frame(bottom, bg=BG)
         controls.pack(fill="x", pady=(2, 8))
-        self.start_button = self.remember(button(controls, "Iniciar processamento", self.start, primary=True))
+        self.start_button = self.remember(button(controls, tr("Iniciar processamento"), self.start, primary=True))
         self.start_button.pack(side="left")
-        self.cancel_button = button(controls, "Cancelar", self.cancel)
+        self.cancel_button = button(controls, tr("Cancelar"), self.cancel)
         self.cancel_button.pack(side="left", padx=8)
         self.cancel_button.configure(state="disabled")
         self.remember(tk.Checkbutton(
-            controls, text="Usar só CPU na transcrição", variable=self.cpu_only, bg=BG, fg=MUTED,
+            controls, text=tr("Usar só CPU na transcrição"), variable=self.cpu_only, bg=BG, fg=MUTED,
             selectcolor=PANEL, activebackground=BG, activeforeground=TEXT, font=(ui_kit.FONT, 9),
         )).pack(side="right")
         bar = tk.Frame(bottom, bg=BG)
@@ -267,8 +266,8 @@ class ProcessPage(tk.Frame):
     # ------------------------------------------------------------ compression settings
 
     def tasks_changed(self):
-        for key, strip in self.strips.items():
-            strip.configure(bg=ACCENT if self.task_vars[key].get() else LINE)
+        for key, shell in self.strips.items():
+            shell.set_active(self.task_vars[key].get())
         if self.task_vars["compress"].get():
             self.compress_panel.pack(fill="x", pady=(2, 0))
         else:
@@ -286,9 +285,9 @@ class ProcessPage(tk.Frame):
             try:
                 target = float(self.target_mb.get().replace(",", "."))
             except ValueError:
-                raise ValueError("Informe o tamanho final em MB, por exemplo 50.") from None
+                raise ValueError(tr("Informe o tamanho final em MB, por exemplo 50.")) from None
             if target <= 0:
-                raise ValueError("O tamanho final precisa ser maior que zero.")
+                raise ValueError(tr("O tamanho final precisa ser maior que zero."))
         return backend.Compression(level=self.level.get(), codec=CODEC_LABELS[self.codec.get()],
                                    target_mb=target, measure=self.measure.get())
 
@@ -299,15 +298,15 @@ class ProcessPage(tk.Frame):
             cell.configure(bg=ACCENT if chosen else BG, fg=DARK if chosen else MUTED)
         if by_level:
             name, description = backend.LEVELS[self.level.get()]
-            self.level_hint.set(f"{name}: {description}. Resolução, fps e áudio são mantidos.")
+            self.level_hint.set(tr("{name}: {description}. Resolução, fps e áudio são mantidos.", name=name, description=description))
         else:
-            self.level_hint.set("O app calcula a taxa de bits para chegar perto do tamanho informado. "
-                                "Quanto menor o alvo, maior a perda.")
+            self.level_hint.set(tr("O app calcula a taxa de bits para chegar perto do tamanho informado. "
+                                "Quanto menor o alvo, maior a perda."))
         if not self.estimating:
             video = self.estimate_source()
             self.estimate_text.set(
-                f"Prévia de {video.name}: codifica trechos curtos e mostra tamanho final e perda."
-                if video else "Adicione um vídeo para estimar o tamanho final e a perda.")
+                tr("Prévia de {name}: codifica trechos curtos e mostra tamanho final e perda.", name=video.name)
+                if video else tr("Adicione um vídeo para estimar o tamanho final e a perda."))
 
     def estimate_source(self):
         selected = [self.items[int(item)] for item in self.tree.selection()] if hasattr(self, "tree") else []
@@ -322,7 +321,7 @@ class ProcessPage(tk.Frame):
             return
         source = self.estimate_source()
         if not source:
-            messagebox.showinfo("Fita", "Adicione um vídeo para estimar.", parent=self.root)
+            messagebox.showinfo("Fita", tr("Adicione um vídeo para estimar."), parent=self.root)
             return
         try:
             compression = self.compression()
@@ -331,8 +330,8 @@ class ProcessPage(tk.Frame):
             return
         self.estimating = True
         self.estimate_stop.clear()
-        self.estimate_button.configure(text="Parar estimativa")
-        self.estimate_text.set(f"Estimando {source.name}…")
+        self.estimate_button.configure(text=tr("Parar estimativa"))
+        self.estimate_text.set(tr("Estimando {name}…", name=source.name))
 
         def work():
             try:
@@ -348,33 +347,32 @@ class ProcessPage(tk.Frame):
 
     def show_estimate(self, source, result):
         self.estimating = False
-        self.estimate_button.configure(text="Estimar tamanho e perda")
+        self.estimate_button.configure(text=tr("Estimar tamanho e perda"))
         if result is None:
-            self.estimate_text.set("Estimativa interrompida.")
+            self.estimate_text.set(tr("Estimativa interrompida."))
             return
         if isinstance(result, str):
-            self.estimate_text.set(f"Não foi possível estimar: {result}")
+            self.estimate_text.set(tr("Não foi possível estimar: {result}", result=result))
             return
         original, size = result["original"], result["size"]
         if size >= original:
-            line = (f"{source.name}: ficaria com ~{backend.human_size(size)} (original "
-                    f"{backend.human_size(original)}). Já está bem comprimido; tente um nível maior.")
+            line = (tr("{name}: ficaria com ~{human_size} (original {human_size2}). Já está bem comprimido; tente um nível maior.", name=source.name, human_size=backend.human_size(size), human_size2=backend.human_size(original)))
         else:
             line = (f"{source.name}: {backend.human_size(original)} → ~{backend.human_size(size)} "
                     f"(−{1 - size / original:.0%})")
             if result["vmaf"] is not None:
                 score = result["vmaf"]
-                line += f" · VMAF ~{score:.1f}".replace(".", ",") + f", {backend.vmaf_verdict(score)}"
+                line += tr(" · VMAF ~{score:.1f}", score=score).replace(".", ",") + f", {backend.vmaf_verdict(score)}"
         self.estimate_text.set(line)
 
     # ------------------------------------------------------------ files
 
     def add_files(self):
         chosen = filedialog.askopenfilenames(parent=self.root, initialdir=desktop_folder(), filetypes=[
-            ("Vídeos e áudios", dialog_patterns(backend.MEDIA_EXTENSIONS)),
-            ("Vídeos", dialog_patterns(backend.VIDEO_EXTENSIONS)),
-            ("Áudios", dialog_patterns(backend.AUDIO_EXTENSIONS)),
-            ("Todos os arquivos", "*.*"),
+            (tr("Vídeos e áudios"), dialog_patterns(backend.MEDIA_EXTENSIONS)),
+            (tr("Vídeos"), dialog_patterns(backend.VIDEO_EXTENSIONS)),
+            (tr("Áudios"), dialog_patterns(backend.AUDIO_EXTENSIONS)),
+            (tr("Todos os arquivos"), "*.*"),
         ])
         self.add(chosen)
 
@@ -391,7 +389,7 @@ class ProcessPage(tk.Frame):
             messagebox.showerror("Fita", str(error), parent=self.root)
             return
         if not media:
-            messagebox.showinfo("Fita", "A pasta selecionada está sem vídeos ou áudios compatíveis.", parent=self.root)
+            messagebox.showinfo("Fita", tr("A pasta selecionada está sem vídeos ou áudios compatíveis."), parent=self.root)
             return
         self.add(media)
 
@@ -432,10 +430,10 @@ class ProcessPage(tk.Frame):
             self.root.configure(cursor="")
         self.refresh_files()
         if self.items and not self.output.get():
-            self.output.set(str(self.items[0].parent / "Fita - Resultados"))
+            self.output.set(str(self.items[0].parent / tr("Fita - Resultados")))
         if rejected:
             names = "\n".join(rejected[:10]) + ("\n…" if len(rejected) > 10 else "")
-            messagebox.showwarning("Fita", f"Sem áudio ou vídeo legível:\n{names}", parent=self.root)
+            messagebox.showwarning("Fita", tr("Sem áudio ou vídeo legível:\n{names}", names=names), parent=self.root)
 
     def remove_files(self):
         if self.running:
@@ -450,16 +448,16 @@ class ProcessPage(tk.Frame):
         for index, path in enumerate(self.items):
             info = self.infos[path]
             if info.kind == "video":
-                kind = f"Vídeo {info.height}p" if info.height else "Vídeo"
+                kind = tr("Vídeo {height}p", height=info.height) if info.height else tr("Vídeo")
             else:
-                kind = "Áudio"
+                kind = tr("Áudio")
             self.tree.insert("", "end", iid=str(index), text=f"  {path.name}", tags=(info.kind,),
                              values=(kind, backend.human_duration(info.duration) if info.duration else "—",
                                      backend.human_size(info.size)))
         videos = sum(kind == "video" for kind in self.kinds.values())
         audios = len(self.items) - videos
-        parts = [f"{videos} vídeo(s)" if videos else "", f"{audios} áudio(s)" if audios else ""]
-        self.input_count.set(" · ".join(part for part in parts if part) or "Nenhum arquivo")
+        parts = [tr("{videos} vídeo(s)", videos=videos) if videos else "", tr("{audios} áudio(s)", audios=audios) if audios else ""]
+        self.input_count.set(" · ".join(part for part in parts if part) or tr("Nenhum arquivo"))
         self.settings_changed()
 
     def choose_output(self):
@@ -490,18 +488,18 @@ class ProcessPage(tk.Frame):
                 components_ui.offer_gpu(self.root)
         try:
             if not self.output.get().strip():
-                raise ValueError("Escolha a pasta de saída.")
+                raise ValueError(tr("Escolha a pasta de saída."))
             output = Path(self.output.get().strip()).expanduser().resolve()
             interval = Decimal(self.interval.get().replace(",", "."))
             if not Decimal("0.1") <= interval <= Decimal("60"):
-                raise ValueError("Escolha um intervalo entre 0,1 e 60 segundos.")
+                raise ValueError(tr("Escolha um intervalo entre 0,1 e 60 segundos."))
             compression = self.compression() if "compress" in actions else backend.Compression()
             jobs, skipped = backend.plan_jobs(self.items, output, actions, self.kinds)
             output.mkdir(parents=True, exist_ok=True)
         except (ValueError, OSError, InvalidOperation) as error:
             messagebox.showerror("Fita", str(error), parent=self.root)
             return
-        languages = {"Detectar": "auto", "Português": "pt", "Inglês": "en", "Espanhol": "es"}
+        languages = {tr("Detectar"): "auto", tr("Português"): "pt", tr("Inglês"): "en", tr("Espanhol"): "es"}
         options = backend.Options(interval=interval, language=languages[self.language.get()],
                                   device="cpu" if self.cpu_only.get() else "auto", compression=compression)
         self.last_output = output
@@ -516,8 +514,8 @@ class ProcessPage(tk.Frame):
         self.log.configure(state="disabled")
         if skipped:
             audio_only = len({source for _, source in skipped})
-            self.write_log(f"{audio_only} arquivo(s) de áudio ficam fora de quadros e compressão.")
-        self.status.set(f"Processando {self.total} tarefas…")
+            self.write_log(tr("{audio_only} arquivo(s) de áudio ficam fora de quadros e compressão.", audio_only=audio_only))
+        self.status.set(tr("Processando {total} tarefas…", total=self.total))
         self.set_running(True)
         Thread(target=self.run, args=(jobs, options), daemon=True).start()
 
@@ -558,7 +556,7 @@ class ProcessPage(tk.Frame):
                 break
             if state == "estimate_progress":
                 if self.estimating:
-                    self.estimate_text.set(f"Estimando… {message:.0%}")
+                    self.estimate_text.set(tr("Estimando… {message:.0%}", message=message))
                 continue
             if state == "estimate":
                 self.show_estimate(*message)
@@ -574,8 +572,8 @@ class ProcessPage(tk.Frame):
             if state == "done":
                 self.set_running(False)
                 self.percent.set("100%" if not self.counts["cancel"] else self.percent.get())
-                self.status.set(f"{self.counts['ok']} concluídas · {self.counts['error']} com erro · {self.counts['cancel']} canceladas")
-                self.app.toast.show(f"Processamento concluído: {self.counts['ok']} tarefa(s).",
+                self.status.set(tr("{ok} concluídas · {error} com erro · {cancel} canceladas", ok=self.counts['ok'], error=self.counts['error'], cancel=self.counts['cancel']))
+                self.app.toast.show(tr("Processamento concluído: {ok} tarefa(s).", ok=self.counts['ok']),
                                     "error" if self.counts["error"] else "ok")
                 continue
             tag = "error" if state in ("error", "fatal") else ()
@@ -584,7 +582,7 @@ class ProcessPage(tk.Frame):
                 self.partial.pop(job, None)
                 self.refresh_progress()
                 if not self.stop.is_set():
-                    self.status.set(f"{sum(self.counts.values())} de {self.total} tarefas processadas")
+                    self.status.set(tr("{sum} de {total} tarefas processadas", sum=sum(self.counts.values()), total=self.total))
                 if state == "ok":
                     tag = "good" if job.action == "compress" and "VMAF" in message else "ok"
                 message = f"{backend.TITLES[job.action]} · {job.source.name} · {message}"
@@ -596,7 +594,7 @@ class ProcessPage(tk.Frame):
     def cancel(self):
         self.stop.set()
         self.cancel_button.configure(state="disabled")
-        self.status.set("Cancelando. A transcrição em andamento pode terminar primeiro.")
+        self.status.set(tr("Cancelando. A transcrição em andamento pode terminar primeiro."))
 
     def busy(self):
         return self.running
@@ -607,18 +605,16 @@ class ProcessPage(tk.Frame):
 
 
 NAV = [
-    ("process", "\uE714", "Processar", "Transcrever e comprimir"),
-    ("download", "\uE896", "Baixar", "Links de vídeo e áudio"),
-    ("convert", "\uE8AB", "Converter", "MP3, MP4 e outros"),
-    ("images", "\uE91B", "Imagens", "Comprimir fotos"),
-    ("metadata", "\uE8EC", "Metadados", "Limpar dados ocultos"),
+    ("process", "\uE714", tr("Processar"), tr("Transcrever e comprimir")),
+    ("download", "\uE896", tr("Baixar"), tr("Links de vídeo e áudio")),
+    ("convert", "\uE8AB", tr("Converter"), tr("MP3, MP4 e outros")),
+    ("images", "\uE91B", tr("Imagens"), tr("Comprimir fotos")),
+    ("metadata", "\uE8EC", tr("Metadados"), tr("Limpar dados ocultos")),
 ]
 
 
 class App:
     def __init__(self, root):
-        import pages
-
         self.root = root
         root.title("Fita")
         root.configure(bg=BG)
@@ -639,13 +635,8 @@ class App:
         self.nav = {}
         self.current = None
         self.build_sidebar()
-        self.pages = {
-            "process": ProcessPage(self),
-            "download": pages.DownloadPage(self),
-            "convert": pages.ConvertPage(self),
-            "images": pages.ImagePage(self),
-            "metadata": pages.MetadataPage(self),
-        }
+        # Only the first tab is built at start; the others are built the first time they are opened.
+        self.pages = {"process": ProcessPage(self)}
         self.show("process")
         root.after(500, lambda: components_ui.require(root, ["base"]))
         for index, (key, *_) in enumerate(NAV, start=1):
@@ -660,8 +651,8 @@ class App:
         titles = tk.Frame(brand, bg=SIDEBAR)
         titles.pack(side="left")
         text(titles, "Fita", 18, bold=True, bg=SIDEBAR).pack(anchor="w")
-        text(titles, "mídia no seu PC", 9, color=FAINT, bg=SIDEBAR).pack(anchor="w")
-        text(self.sidebar, "FERRAMENTAS", 8, color=FAINT, bg=SIDEBAR, bold=True).pack(fill="x", padx=22, pady=(6, 6))
+        text(titles, tr("mídia no seu PC"), 9, color=FAINT, bg=SIDEBAR).pack(anchor="w")
+        text(self.sidebar, tr("FERRAMENTAS"), 8, color=FAINT, bg=SIDEBAR, bold=True).pack(fill="x", padx=22, pady=(6, 6))
         for key, glyph, label, hint in NAV:
             row = tk.Frame(self.sidebar, bg=SIDEBAR, cursor="hand2")
             row.pack(fill="x", padx=10, pady=1)
@@ -686,9 +677,27 @@ class App:
         self.indicator = tk.Frame(self.sidebar, bg=ACCENT, width=3)
         foot = tk.Frame(self.sidebar, bg=SIDEBAR, padx=18, pady=18)
         foot.pack(side="bottom", fill="x")
-        text(foot, "Arraste arquivos ou links para\nqualquer tela. Ctrl+1 a 5 troca de aba.", 8, color=FAINT,
+        self.language = tk.StringVar(value=i18n.LANGUAGE)
+        ui_kit.Segmented(foot, self.language, {code: code.upper() for code in i18n.LANGUAGES}, bg=SIDEBAR,
+                         size=8).pack(fill="x", pady=(0, 12))
+        self.language.trace_add("write", lambda *_: self.change_language())
+        text(foot, tr("Arraste arquivos ou links para\nqualquer tela. Ctrl+1 a 5 troca de aba."), 8, color=FAINT,
              bg=SIDEBAR).pack(anchor="w", pady=(0, 10))
-        button(foot, "Atalho no menu Iniciar", self.create_shortcut, small=True).pack(fill="x")
+        button(foot, tr("Atalho no menu Iniciar"), self.create_shortcut, small=True).pack(fill="x")
+
+    def change_language(self):
+        language = self.language.get()
+        if language == i18n.LANGUAGE:
+            return
+        if any(page.busy() for page in self.pages.values()):
+            messagebox.showinfo("Fita", tr("Termine ou cancele as tarefas antes de trocar o idioma."), parent=self.root)
+            self.language.set(i18n.LANGUAGE)
+            return
+        i18n.save_setting("language", language)
+        # Reopen the window in the new language (strings are read once at start).
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve())], cwd=str(backend.ROOT),
+                         creationflags=subprocess.CREATE_NO_WINDOW)
+        self.root.destroy()
 
     def paint(self, key, hover=False):
         row, parts, glyph = self.nav[key]
@@ -712,13 +721,21 @@ class App:
         if step < 10:
             self.root.after(15, self.slide_indicator, step + 1, start)
 
+    def page(self, key):
+        if key not in self.pages:
+            import pages
+            factory = {"download": pages.DownloadPage, "convert": pages.ConvertPage, "images": pages.ImagePage,
+                       "metadata": pages.MetadataPage}[key]
+            self.pages[key] = factory(self)
+        return self.pages[key]
+
     def show(self, key):
         if key == self.current:
             return
         if self.current:
             self.pages[self.current].place_forget()
         self.current = key
-        page = self.pages[key]
+        page = self.page(key)
         for name in self.nav:
             self.paint(name)
         self.slide_indicator()
@@ -752,21 +769,21 @@ $link.Save()
         try:
             subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-Command", script],
                            env=env, creationflags=subprocess.CREATE_NO_WINDOW, check=True, capture_output=True)
-            messagebox.showinfo("Fita", "Atalho criado. Procure por Fita no menu Iniciar.", parent=self.root)
+            messagebox.showinfo("Fita", tr("Atalho criado. Procure por Fita no menu Iniciar."), parent=self.root)
         except (OSError, subprocess.CalledProcessError):
-            messagebox.showerror("Fita", "O Windows não conseguiu criar o atalho.", parent=self.root)
+            messagebox.showerror("Fita", tr("O Windows não conseguiu criar o atalho."), parent=self.root)
 
 
     def close(self):
         busy = [page for page in self.pages.values() if page.busy()]
-        if busy and not messagebox.askyesno("Fita", "Há tarefas em andamento. Cancelar tudo e fechar?",
+        if busy and not messagebox.askyesno("Fita", tr("Há tarefas em andamento. Cancelar tudo e fechar?"),
                                             parent=self.root):
             return
-        self.pages["process"].shutdown()
-        self.pages["download"].cancel_all()
-        self.pages["convert"].cancel()
-        self.pages["images"].cancel()
-        self.pages["metadata"].cancel()
+        for page in self.pages.values():
+            for name in ("shutdown", "cancel_all", "cancel"):
+                if hasattr(page, name):
+                    getattr(page, name)()
+                    break
         waited = [0]
 
         def finish():

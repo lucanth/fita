@@ -1,5 +1,6 @@
 import tempfile
 from pathlib import Path
+from i18n import tr
 
 VIDEO_EXTENSIONS = {
     '.mp4', '.m4v', '.mov', '.mkv', '.webm', '.avi', '.mts', '.m2ts', '.ts', '.wmv', '.flv',
@@ -44,13 +45,13 @@ def transcript_worker(model, args, video, target):
     from faster_whisper.audio import decode_audio
 
     if target.is_file():
-        return "Já concluído."
+        return tr("Já concluído.")
     lines = [f"# {video.stem}", ""]
     with av.open(str(video)) as container:
         has_audio = bool(container.streams.audio)
     if not has_audio:
-        lines.append("O arquivo não contém faixa de áudio.")
-        status = "Sem faixa de áudio."
+        lines.append(tr("O arquivo não contém faixa de áudio."))
+        status = tr("Sem faixa de áudio.")
     else:
         audio = decode_audio(str(video), sampling_rate=16000)
         if audio.size and abs(audio).max() >= 0.002:
@@ -66,20 +67,20 @@ def transcript_worker(model, args, video, target):
         else:
             segments = []
         if not segments:
-            lines.append("**Revisar:** o modelo não detectou fala.")
-            status = "Sem fala detectada."
+            lines.append(tr("**Revisar:** o modelo não detectou fala."))
+            status = tr("Sem fala detectada.")
         else:
             review_count = sum(needs_review(segment) for segment in segments)
-            lines.extend([f"Idioma: `{info.language}` · Modelo: `{args.modelo}`", ""])
+            lines.extend([tr("Idioma: `{language}` · Modelo: `{modelo}`", language=info.language, modelo=args.modelo), ""])
             if review_count:
-                lines.extend(["Trechos marcados com **revisar** têm baixa confiança estimada.", ""])
+                lines.extend([tr("Trechos marcados com **revisar** têm baixa confiança estimada."), ""])
             for segment in segments:
                 start, end = timecode(segment.start), timecode(segment.end)
                 flag = " **[revisar]**" if needs_review(segment) else ""
                 lines.extend([f"**{start} → {end}**{flag}  ", segment.text.strip(), ""])
-            status = f"{len(segments)} trechos, {review_count} sinalizados para revisão."
+            status = tr("{count} trechos, {review_count} sinalizados para revisão.", count=len(segments), review_count=review_count)
     if not write_markdown(target, "\n".join(lines) + "\n"):
-        return "Concluído por outra execução."
+        return tr("Concluído por outra execução.")
     return status
 
 

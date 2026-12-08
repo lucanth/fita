@@ -24,13 +24,13 @@
 
 No account, no login, no ads, no telemetry. Files never leave your computer.
 
-> The interface is in Brazilian Portuguese for now. An English interface is on the roadmap.
+The interface is available in **English, Portuguese and Spanish** (switch at the bottom of the sidebar; on first launch Fita follows your Windows language).
 
-<p align="center"><img src="docs/img/processar.png" alt="Fita - Process tab" width="90%"></p>
+<p align="center"><img src="docs/img/process.png" alt="Fita - Process tab" width="90%"></p>
 
 ## Download
 
-1. Get **`Fita-vX.Y.Z-win64.zip`** (about 22 MB) from the [latest release](https://github.com/rajadomesmo/fita/releases/latest).
+1. Get **`Fita-vX.Y.Z-win64.zip`** (about 21 MB) from the [latest release](https://github.com/rajadomesmo/fita/releases/latest).
 2. Extract the whole zip anywhere (Desktop, Documents, a USB drive — no installer, no admin rights).
 3. Open **`Fita.exe`**.
 
@@ -54,18 +54,18 @@ You can drag files (or links, in the Download tab) onto any screen, and switch t
 
 <table>
   <tr>
-    <td><img src="docs/img/processar.png" alt="Process"></td>
-    <td><img src="docs/img/baixar.png" alt="Download"></td>
+    <td><img src="docs/img/process.png" alt="Process"></td>
+    <td><img src="docs/img/download.png" alt="Download"></td>
   </tr>
   <tr>
-    <td><img src="docs/img/converter.png" alt="Convert"></td>
-    <td><img src="docs/img/imagens.png" alt="Images"></td>
+    <td><img src="docs/img/convert.png" alt="Convert"></td>
+    <td><img src="docs/img/images.png" alt="Images"></td>
   </tr>
 </table>
 
 ## How Fita stays small
 
-The release zip contains only the app, a private copy of Python 3.12 and a few small libraries (~65 MB extracted). Everything heavy is fetched from its **official source** the first time a feature needs it, verified, and stored inside the Fita folder:
+The release zip contains only the app, a private copy of Python 3.12 and a few small libraries (~55 MB extracted). Everything heavy is fetched from its **official source** the first time a feature needs it, verified, and stored inside the Fita folder:
 
 | Component | Size | When | Source |
 |---|---|---|---|
@@ -121,8 +121,6 @@ tools/                         release and lock-file scripts
 
 ## Roadmap
 
-- English interface.
-- Visual refresh of the interface.
 - Download everything from an Instagram profile (posts, reels, stories, highlights), optionally only the last 15/30/60 days — this needs a login through your own browser cookies.
 
 Issues and pull requests are welcome.

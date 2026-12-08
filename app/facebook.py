@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 import urllib.request
 
 import backend
+from i18n import tr
 
 MOBILE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 "
              "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1")
@@ -87,7 +88,7 @@ def find_browser():
 def render(url, stop):
     browser = find_browser()
     if not browser:
-        raise RuntimeError("Para posts do Facebook o Fita precisa do Chrome, Edge ou Brave instalado.")
+        raise RuntimeError(tr("Para posts do Facebook o Fita precisa do Chrome, Edge ou Brave instalado."))
     with tempfile.TemporaryDirectory(prefix="fita-fb-", ignore_cleanup_errors=True) as profile:
         process = subprocess.Popen(
             [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
@@ -105,7 +106,7 @@ def render(url, stop):
                 if process.poll() is not None:
                     break
             else:
-                raise RuntimeError("O Facebook demorou demais para abrir o post.")
+                raise RuntimeError(tr("O Facebook demorou demais para abrir o post."))
             reader.join(10)
             return b"".join(chunks).decode("utf-8", errors="replace")
         finally:
@@ -138,19 +139,19 @@ def download_photos(url, folder, stop, emit):
     if fbid:
         ids = [fbid]
     else:
-        emit("stage", "Abrindo o post…")
+        emit("stage", tr("Abrindo o post…"))
         dom = render(url, stop)
         ids = list(dict.fromkeys(PHOTO_ID.findall(dom)))
     files = []
     for index, fbid in enumerate(ids):
         if stop.is_set():
             raise backend.Cancelled
-        emit("stage", f"Baixando foto {index + 1} de {len(ids)}…")
+        emit("stage", tr("Baixando foto {value} de {count}…", value=index + 1, count=len(ids)))
         image, title = photo(fbid)
         if not image:
             continue
         if index == 0:
-            emit("title", title or f"Foto {fbid}")
-        files.append(save(image, folder, title or "Foto do Facebook", fbid))
+            emit("title", title or tr("Foto {fbid}", fbid=fbid))
+        files.append(save(image, folder, title or tr("Foto do Facebook"), fbid))
         emit("progress", (index + 1) / len(ids))
     return files
