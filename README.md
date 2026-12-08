@@ -24,58 +24,71 @@
 
 No account, no login, no ads, no telemetry. Files never leave your computer.
 
-The interface is available in **English, Portuguese and Spanish** (switch at the bottom of the sidebar; on first launch Fita follows your Windows language).
+The interface is available in **English, Portuguese and Spanish** (flag button at the bottom of the sidebar; on first launch Fita follows your Windows language).
 
-<p align="center"><img src="docs/img/process.png" alt="Fita - Process tab" width="90%"></p>
+<p align="center"><img src="docs/img/download.png" alt="Fita" width="90%"></p>
 
 ## Download
 
-1. Get **`Fita-vX.Y.Z-win64.zip`** (about 21 MB) from the [latest release](https://github.com/rajadomesmo/fita/releases/latest).
-2. Extract the whole zip anywhere (Desktop, Documents, a USB drive — no installer, no admin rights).
-3. Open **`Fita.exe`**.
+Get it from the [latest release](https://github.com/rajadomesmo/fita/releases/latest) — two ways:
 
-On first launch Fita offers to download its core tools (FFmpeg, yt-dlp and ExifTool, ~130 MB). Heavier parts are downloaded only if you use them — see [How Fita stays small](#how-fita-stays-small).
+- **`Fita-Setup-X.Y.Z.exe`** (about 18 MB) — the installer. It installs Fita for your user only (no administrator rights) in `%LOCALAPPDATA%\Programs\Fita`, adds a Start-menu shortcut and an entry in *Installed apps* with an uninstaller.
+- **`Fita-vX.Y.Z-win64.zip`** — portable: extract anywhere (Desktop, a USB drive…) and open `Fita.exe`.
 
-**Requirements:** Windows 10 or 11, 64-bit. An NVIDIA graphics card is optional: it makes transcription and video compression much faster. YouTube downloads also need [Node.js](https://nodejs.org) installed (yt-dlp uses it to read YouTube pages).
+The first time you open Fita, a **setup assistant** checks your PC and shows what it already has and what is missing: the required tools (FFmpeg, yt-dlp, ExifTool; it offers to reuse an FFmpeg already on your PC when that one has the encoders Fita needs) and optional extras (transcription, NVIDIA acceleration, a JavaScript engine for YouTube). One button installs what's needed; you can skip it and install later from **Components**.
 
-## What each tab does
+**Requirements:** Windows 10 or 11, 64-bit, with the Microsoft Edge WebView2 runtime (already part of Windows 11 and up-to-date Windows 10). An NVIDIA graphics card is optional: it makes transcription and video compression much faster. YouTube downloads need a JavaScript engine: Fita uses the Node.js or Deno it finds on your PC, or downloads Deno for you.
 
-| Tab | What it does |
+## What each screen does
+
+| Screen | What it does |
 |---|---|
-| **Processar** (Process) | Add videos or audio files (or a whole folder) and tick what you want: **transcription** to Markdown with timestamps and low-confidence passages flagged; **audio** as 32-bit WAV and/or 320 kbps MP3; **frames** as JPG, one every 0.1 s or more; **video compression** by quality level (1 = least loss … 5 = smallest file) or to a target size, with a preview estimate and a VMAF score at the end. Codecs: AV1 (smallest, CPU), H.265 and H.264 (fast, NVIDIA GPU). |
-| **Baixar** (Download) | Paste one or many links — even messy text like a list of browser tabs; Fita picks out the links, cleans tracking junk and removes duplicates. Modes: video + audio, audio only (MP3, M4A, Opus, WAV) or video only, with quality choice. Instagram: reels, videos, photos and full carousels at original size and aspect ratio; a profile link saves the profile picture. Facebook: videos, reels and public photos/posts. Downloads that are not H.264/HEVC are converted so they play everywhere. |
-| **Converter** (Convert) | Audio and video between common formats. MKV → MP4 is instant and lossless when the video is already H.264/H.265. Nothing is overwritten. |
-| **Imagens** (Images) | Compresses photos, keeping the format or converting to WebP/AVIF, with an optional maximum width. Applies the photo rotation and removes metadata (GPS, camera). Keeps the original if the result would not be smaller. |
-| **Metadados** (Metadata) | Shows the hidden data inside a file (GPS, camera, author, dates, software) and saves a clean copy without re-encoding. Photos, PDF, MP4 and MOV via ExifTool; MKV, WEBM, AVI and audio via FFmpeg. |
+| **Download** | Paste one or many links — even messy text like a list of browser tabs; Fita picks out the links, cleans tracking junk and removes duplicates. Modes: video + audio, audio only (MP3, M4A, Opus, WAV) or video only, with quality choice. Instagram works **with the link only, no login**: reels, videos, photos and full carousels at original size and aspect ratio; a profile link saves the profile picture. Facebook: videos, reels and public photos/posts. |
+| **Transcribe** | Video or audio (or a whole folder) to Markdown with timestamps and low-confidence passages flagged. Offline, Whisper large-v3-turbo, fast on NVIDIA. |
+| **Compress video** | By quality level (1 = least loss … 5 = smallest file) **or to a final size in MB** that is respected (constant-bitrate encoding, one automatic retry if it overshoots, video copied untouched when it already fits). Preview estimate and a VMAF score at the end. Codecs: AV1 (smallest, CPU), H.265 and H.264 (fast, NVIDIA GPU). |
+| **Convert** | *Format* (audio and video; MKV → MP4 is instant and lossless when the video is already H.264/H.265), *Extract audio* (WAV / MP3) and *Frames* (a picture every 0.1–60 s as JPG, WebP or AVIF). Nothing is overwritten. |
+| **Images** | Compresses photos, keeping the format or converting to WebP/AVIF, with an optional maximum width. Keeps the original if the result would not be smaller. |
+| **Metadata** | Shows the hidden data inside a file (GPS, camera, author, dates, software) and saves a clean copy without re-encoding. |
+| **Activity** | One queue for everything: *In progress / Queued / Finished*, with cancel and "show in folder". |
+| **Components** | What Fita uses under the hood, with version and size on disk: install, update or remove each piece (removed files go to the Recycle Bin). |
 
-You can drag files (or links, in the Download tab) onto any screen, and switch tabs with `Ctrl+1` … `Ctrl+5`.
+Drag files (or links, in Download) onto any screen. `Ctrl+1` … `Ctrl+7` switch screens.
 
 ### Screenshots
 
 <table>
   <tr>
-    <td><img src="docs/img/process.png" alt="Process"></td>
     <td><img src="docs/img/download.png" alt="Download"></td>
+    <td><img src="docs/img/compress.png" alt="Compress video"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/activity.png" alt="Activity"></td>
+    <td><img src="docs/img/components.png" alt="Components"></td>
   </tr>
   <tr>
     <td><img src="docs/img/convert.png" alt="Convert"></td>
-    <td><img src="docs/img/images.png" alt="Images"></td>
+    <td><img src="docs/img/metadata.png" alt="Metadata"></td>
   </tr>
 </table>
 
 ## How Fita stays small
 
-The release zip contains only the app, a private copy of Python 3.12 and a few small libraries (~55 MB extracted). Everything heavy is fetched from its **official source** the first time a feature needs it, verified, and stored inside the Fita folder:
+The installer and the zip contain only the app, a private copy of Python 3.12 and a few small libraries (~45 MB installed). Everything heavy is fetched from its **official source** when you ask for it, verified, and stored inside the Fita folder:
 
-| Component | Size | When | Source |
-|---|---|---|---|
-| FFmpeg + FFprobe, yt-dlp, ExifTool | ~130 MB | first launch | BtbN/FFmpeg-Builds, yt-dlp releases, exiftool.org |
-| Transcription (faster-whisper + Whisper large-v3-turbo) | ~1.7 GB | first transcription | PyPI (pinned versions + SHA-256) and Hugging Face |
-| NVIDIA acceleration (cuBLAS + cuDNN) | ~1.25 GB | first transcription, only with an NVIDIA card, optional | PyPI (pinned versions + SHA-256) |
+| Component | Size | Source |
+|---|---|---|
+| FFmpeg + FFprobe | ~105 MB | BtbN/FFmpeg-Builds |
+| yt-dlp | ~20 MB | yt-dlp releases |
+| ExifTool | ~12 MB | exiftool.org |
+| Transcription (faster-whisper + Whisper large-v3-turbo) | ~1.7 GB | PyPI (pinned versions + SHA-256) and Hugging Face |
+| NVIDIA acceleration (cuBLAS + cuDNN), optional, only with an NVIDIA card | ~1.25 GB | PyPI (pinned versions + SHA-256) |
+| Deno, optional, only if the PC has no Node.js/Deno | ~45 MB | denoland/deno releases |
 
 Downloads are written to a staging folder and moved into place only when complete, so a cancelled or failed download never leaves a broken install. Exact versions and hashes live in [`app/components_lock.json`](app/components_lock.json).
 
-To uninstall, close Fita and delete its folder. If you created a Start-menu shortcut, remove it from `%APPDATA%\Microsoft\Windows\Start Menu\Programs`.
+**Uninstall:** *Settings → Apps → Fita* (installer) or just delete the folder (zip). Components you downloaded live inside that folder and go with it.
+
+**Memory and speed:** the window is Microsoft WebView2 (the engine of Edge), so Fita uses roughly 350 MB of RAM while open and opens in about 2.5 s; the work itself (FFmpeg, Whisper) is unchanged.
 
 ## Privacy
 
@@ -85,43 +98,46 @@ To uninstall, close Fita and delete its folder. If you created a Start-menu shor
 
 ## Build from source
 
-Fita is plain Python (Tkinter) plus a tiny C# launcher.
+Fita is Python (a pywebview/WebView2 window with an HTML/CSS interface) plus a tiny C# launcher and installer.
 
 ```powershell
 git clone https://github.com/rajadomesmo/fita.git
 cd fita
 ```
 
-1. Put a Python 3.12 (64-bit, with Tcl/Tk) in `runtime\` — for example, copy the folder of a python.org install there.
+1. Put a Python 3.12 (64-bit) in `runtime\` — for example, copy the folder of a python.org install there.
 2. Install the window's libraries into `app\lib`:
    ```powershell
-   runtime\python.exe -m pip install --target app\lib pillow tkinterdnd2 truststore
+   runtime\python.exe -m pip install --target app\lib pillow truststore pywebview
    ```
-3. Run it: `runtime\pythonw.exe app\ui.py` (the app downloads FFmpeg and the rest on first use).
-4. Optional — build the launcher and the release zip:
+3. Run it: `runtime\pythonw.exe app\ui.py` (the setup assistant downloads FFmpeg and the rest).
+4. Optional — build the launcher, the release zip and the installer:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File launcher\build.ps1
-   powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -Version 1.0.0
+   powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -Version 1.2.0
+   powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Version 1.2.0
    ```
 5. To change pinned component versions, edit `tools\make_lock.py` and run `runtime\python.exe -I tools\make_lock.py`.
+6. Translations: every text is `tr("português")` in Python or `t("português")` in `app/web/app.js`; `tools\i18n_check.py` fails the build when `app/locales/en.json` or `es.json` lack a key.
 
 ### Project layout
 
 ```
 app/
-  ui.py, ui_kit.py, pages.py   window, widgets and the tabs
-  backend.py                   processing: transcription, audio, frames, compression (FFmpeg / faster-whisper)
+  ui.py                        window (pywebview) and the Python API / job engine
+  web/                         the interface: index.html, style.css, app.js, flags/
+  backend.py                   transcription, audio, frames, compression (FFmpeg / faster-whisper)
   downloader.py                yt-dlp wrapper, link extraction, H.264 conversion
   instagram.py, facebook.py    photo/carousel/profile-picture support
   converter.py, images.py, metadata.py
-  components.py, components_ui.py, components_lock.json   on-demand downloads
+  components.py, components_lock.json   detection, install, update and removal of components
 launcher/Fita.cs               Fita.exe source (compiled with the C# compiler built into Windows)
-tools/                         release and lock-file scripts
+installer/Setup.cs             per-user installer and uninstaller (same compiler)
+tools/                         release, icon, lock-file and test scripts
 ```
 
 ## Roadmap
 
-- Download everything from an Instagram profile (posts, reels, stories, highlights), optionally only the last 15/30/60 days — this needs a login through your own browser cookies.
+- Instagram profiles, stories and highlights are **not** planned: Instagram only serves them to logged-in accounts, and Fita does not ask for logins or use third-party sites.
 
 Issues and pull requests are welcome.
 

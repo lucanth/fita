@@ -16,7 +16,7 @@ runtime = Path(sys.argv[1]).resolve()
 if (runtime / "python.exe").samefile(sys.executable):
     raise SystemExit("Refusing to slim the runtime that is running this script.")
 lib = runtime / "Lib"
-SKIP_DIRS = {"test", "tests", "idlelib", "ensurepip", "lib2to3", "pydoc_data", "turtledemo", "venv", "sqlite3",
+SKIP_DIRS = {"tkinter", "test", "tests", "idlelib", "ensurepip", "lib2to3", "pydoc_data", "turtledemo", "venv", "sqlite3",
              "site-packages", "__pycache__", "msilib"}
 SKIP_FILES = {"turtle.py", "this.py", "antigravity.py", "__phello__.foo.py"}
 DLLS = ["_ctypes_test.pyd", "_testbuffer.pyd", "_testcapi.pyd", "_testclinic.pyd", "_testconsole.pyd",
@@ -41,8 +41,11 @@ with tempfile.TemporaryDirectory() as work:
         shutil.copy2(source, target)
     if not compileall.compile_dir(str(work), quiet=1, legacy=True, optimize=0):
         raise SystemExit("compileall failed")
+    pems = {pem.name: pem.read_bytes() for pem in lib.glob("*.pem")}  # ssl.py of this runtime reads codex-rejected-cas.pem next to itself
     shutil.rmtree(lib)
     lib.mkdir()
+    for name, data in pems.items():
+        (lib / name).write_bytes(data)
     for pyc in work.rglob("*.pyc"):
         target = lib / pyc.relative_to(work)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -55,4 +58,8 @@ for name in DLLS:
     (runtime / "DLLs" / name).unlink(missing_ok=True)
 for folder in TCL:
     shutil.rmtree(runtime / folder, ignore_errors=True)
+# The window is WebView2 now (pywebview): Tk, Tcl and IDLE are dead weight.
+shutil.rmtree(runtime / "tcl", ignore_errors=True)
+for leftover in ("DLLs/_tkinter.pyd", "DLLs/tcl86t.dll", "DLLs/tk86t.dll", "tcl86t.dll", "tk86t.dll", "_tkinter.pyd"):
+    (runtime / leftover).unlink(missing_ok=True)
 print(f"runtime {before / 2**20:.1f} MB -> {size(runtime) / 2**20:.1f} MB")

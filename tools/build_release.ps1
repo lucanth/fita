@@ -1,6 +1,6 @@
 ﻿# Build the portable release zip: dist\Fita-v<version>-win64.zip
 # Contents: launcher (compiled from launcher\Fita.cs), the embedded Python runtime, the app code and the few
-# small packages the window needs (Pillow, tkinterdnd2, truststore). FFmpeg, yt-dlp, ExifTool, the
+# small packages the window needs (pywebview + pythonnet, Pillow, truststore). FFmpeg, yt-dlp, ExifTool, the
 # transcription packages, the Whisper model and the NVIDIA libraries are NOT included: the app downloads
 # them from their official sources the first time they are needed (app\components.py).
 param([string]$Version = '1.0.0')
@@ -24,7 +24,8 @@ if ($LASTEXITCODE) { throw 'slim_runtime.py failed' }
 $app = Join-Path $root 'app'
 Copy-Item (Join-Path $app '*.py'), (Join-Path $app 'components_lock.json'), (Join-Path $app 'logo.png') (Join-Path $stage 'app')
 Copy-Item (Join-Path $app 'locales') (Join-Path $stage 'app\locales') -Recurse
-foreach ($name in 'PIL', 'pillow-*.dist-info', 'tkinterdnd2', 'tkinterdnd2-*.dist-info', 'truststore', 'truststore-*.dist-info') {
+Copy-Item (Join-Path $app 'web') (Join-Path $stage 'app\web') -Recurse
+foreach ($name in 'PIL', 'pillow-*.dist-info', 'truststore', 'truststore-*.dist-info', 'webview', 'pywebview-*.dist-info', 'pythonnet', 'pythonnet-*.dist-info', 'clr_loader', 'clr_loader-*.dist-info', 'cffi', 'cffi-*.dist-info', '_cffi_backend*', 'clr.py', 'pycparser', 'pycparser-*.dist-info', 'bottle.py', 'bottle-*.dist-info', 'proxy_tools.py', 'typing_extensions.py', 'typing_extensions-*.dist-info') {
     $found = Get-ChildItem (Join-Path $app 'lib') -Filter $name
     if (-not $found) { throw "Missing app\lib\$name (install it with pip --target app\lib)" }
     $found | Copy-Item -Destination (Join-Path $stage 'app\lib') -Recurse

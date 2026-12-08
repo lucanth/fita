@@ -6,9 +6,13 @@ Fita's own code is MIT-licensed (see `LICENSE`). It relies on the projects below
 
 | Component | License | Source |
 |---|---|---|
-| Python 3.12 (embedded runtime, with Tcl/Tk) | PSF License | https://www.python.org |
+| Python 3.12 (embedded runtime) | PSF License | https://www.python.org |
 | Pillow | MIT-CMU (HPND) | https://python-pillow.org |
-| tkinterdnd2 (with tkDnD) | MIT | https://github.com/Eliav2/tkinterdnd2 |
+| pywebview (window: Microsoft WebView2 already on Windows 10/11) | BSD-3-Clause | https://github.com/r0x0r/pywebview |
+| pythonnet, clr-loader, cffi, pycparser | MIT | https://github.com/pythonnet/pythonnet |
+| Bottle, proxy_tools, typing_extensions | MIT / PSF | https://bottlepy.org |
+| Twemoji flag images (`app/web/flags`) | CC-BY 4.0 (graphics) — © Twitter, Inc. and other contributors | https://github.com/jdecked/twemoji |
+| Lucide-style line icons (paths inlined in `app/web/app.js`) | ISC | https://lucide.dev |
 | truststore | MIT | https://github.com/sethmlarson/truststore |
 
 ## Downloaded by Fita on first use (not part of this repository or the zip)
