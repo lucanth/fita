@@ -588,7 +588,9 @@ function buildSide() {
   const curr = langs.find((l) => l.code === CFG.language) || langs[0];
   const lang = h("button", { class: "btn-foot", type: "button", id: "langbtn", onclick: (e) => { e.stopPropagation(); langMenu(); } }, flagImgs(curr.flags), h("span", null, curr.code.toUpperCase()));
   const comps = h("button", { class: "btn-foot", type: "button", id: "compbtn", onclick: () => go("components") }, svg("package"), h("span", null, t("Componentes")), h("span", { class: "warn-dot hidden", id: "compwarn" }));
-  side.append(h("div", { class: "side-foot" }, run, gpu, h("div", { class: "foot-row" }, lang, comps)));
+  const upd = h("div", { class: "pill upd hidden", id: "updpill" }, h("button", { class: "upd-main", type: "button", onclick: () => api.open_update() }, svg("download"), h("span", { class: "txt", id: "updtxt" }, "")),
+    h("button", { class: "upd-x", type: "button", title: t("Dispensar"), "aria-label": t("Dispensar"), onclick: () => { api.update_dismiss(); $("#updpill").classList.add("hidden"); } }, "×"));
+  side.append(h("div", { class: "side-foot" }, upd, run, gpu, h("div", { class: "foot-row" }, lang, comps)));
 }
 function navBtn(id, ic, label) {
   return h("button", { class: "nav", type: "button", "data-id": id, onclick: () => go(id) }, svg(ic), h("span", null, label));
@@ -626,6 +628,8 @@ async function refresh() {
   if (pill) { pill.classList.toggle("hidden", !running.length); $("#runtxt").textContent = running.length ? (running[0].title + (running.length > 1 ? " +" + (running.length - 1) : "")) : ""; }
   const g = $("#gpupill");
   if (g) { g.classList.toggle("on", s.gpu); $("#gputxt").textContent = s.gpu ? t("GPU NVIDIA pronta") : (s.nvidia ? t("GPU: instale a aceleração") : t("Sem GPU NVIDIA · usando CPU")); }
+  const up = $("#updpill");
+  if (up) { up.classList.toggle("hidden", !s.update); if (s.update) $("#updtxt").textContent = t("Nova versão {version}", { version: s.update.version }); }
   const warn = $("#compwarn");
   if (warn) warn.classList.toggle("hidden", !s.missing_required);
   if (current === "activity") pages.activity.draw();

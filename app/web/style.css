@@ -257,3 +257,10 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height:
   .nav { justify-content: center; padding: 11px 0; } .side { padding: 14px 8px; } main { padding: 22px 20px 36px; } .brand { justify-content: center; padding: 4px 0 14px; }
   .field { grid-template-columns: 1fr; } .field .ctl { grid-column: 1; grid-row: auto; justify-content: flex-start; } .menu { left: 8px; } .flags + span { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.pill.upd { padding: 0; border-color: rgba(118, 229, 186, .4); background: rgba(118, 229, 186, .1); color: var(--accent); overflow: hidden; }
+.upd-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px 4px 8px 12px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.upd-main svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.upd-x { width: 30px; align-self: stretch; background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; }
+.upd-x:hover { color: var(--text); }
+.upd-main:hover { background: rgba(118, 229, 186, .08); }

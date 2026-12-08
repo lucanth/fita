@@ -93,7 +93,7 @@ Os downloads vão para uma pasta temporária e só entram no lugar quando termin
 ## Privacidade
 
 - Sem conta e sem login. Instagram e Facebook são lidos como um visitante deslogado vê.
-- Sem telemetria nem estatísticas. O único tráfego de rede são os links que você pede para baixar e os downloads de componentes da tabela acima.
+- Sem telemetria nem estatísticas. O único tráfego de rede são os links que você pede para baixar e os downloads de componentes da tabela acima. O Fita também pergunta ao GitHub, uma vez ao abrir, se há versão nova (um pedido anônimo, sem enviar nada); se houver, aparece o botão "Nova versão" na barra lateral. Desligue com `"check_updates": false` em `fita_settings.json`.
 - Em alguns posts do Facebook o Fita abre a página de forma invisível no Chrome, Edge ou Brave instalado, com um perfil temporário, sem os seus logins.
 
 ## Compilar a partir do código

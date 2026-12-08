@@ -22,9 +22,10 @@ import downloader
 import i18n
 import images
 import metadata
+import updater
 from i18n import tr
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 WEB = Path(__file__).with_name("web")
 VIDEO_EXT, AUDIO_EXT = backend.VIDEO_EXTENSIONS, backend.AUDIO_EXTENSIONS
 IMAGE_EXT = images.IMAGE_EXTENSIONS
@@ -185,6 +186,23 @@ class Api:
         self._window = None
         self._estimate_stop = Event()
         self._open_files = [a for a in sys.argv[1:] if Path(a).exists()]
+        self._update = None
+        if i18n.load_settings().get("check_updates", True):
+            Thread(target=self._check_update, daemon=True).start()
+
+    def _check_update(self):
+        found = updater.check(os.environ.get("FITA_FAKE_VERSION") or VERSION)
+        if found and found["version"] != i18n.load_settings().get("update_dismissed"):
+            self._update = found
+
+    def update_dismiss(self):
+        if self._update:
+            i18n.save_setting("update_dismissed", self._update["version"])
+        self._update = None
+
+    def open_update(self):
+        if self._update and self._update["url"].startswith(updater.PAGE_PREFIX):
+            os.startfile(self._update["url"])
 
     # ---- setup / state
     def config(self):
@@ -218,7 +236,7 @@ class Api:
     def state(self):
         gpu_card = components.nvidia_present()
         return {"items": self._engine.snapshot(), "gpu": gpu_card and components.installed("gpu"),
-                "nvidia": gpu_card, "missing_required": bool(components.missing(["base"]))}
+                "nvidia": gpu_card, "missing_required": bool(components.missing(["base"])), "update": self._update}
 
     def set_language(self, code):
         if code not in i18n.LANGUAGES:

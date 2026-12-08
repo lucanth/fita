@@ -93,7 +93,7 @@ Downloads are written to a staging folder and moved into place only when complet
 ## Privacy
 
 - No account and no login. Instagram and Facebook are read the same way a logged-out visitor sees them.
-- No telemetry or analytics. The only network traffic is the links you ask Fita to download and the component downloads listed above.
+- No telemetry or analytics. The only network traffic is the links you ask Fita to download and the component downloads listed above. Fita also asks GitHub once at start whether a newer release exists (one anonymous request, nothing sent); if so, a "New version" button appears in the sidebar. Turn it off with `"check_updates": false` in `fita_settings.json`.
 - For some Facebook posts Fita opens the page invisibly in your installed Chrome, Edge or Brave, using a temporary profile without your logins.
 
 ## Build from source
