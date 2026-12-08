@@ -20,6 +20,8 @@ import subprocess
 import tempfile
 import urllib.request
 import zipfile
+import os
+import i18n
 from i18n import tr
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,26 +33,134 @@ LOCK = json.loads(Path(__file__).with_name("components_lock.json").read_text(enc
 USER_AGENT = "Fita (https://github.com/rajadomesmo/fita)"
 FFMPEG_ASSET = re.compile(r"^ffmpeg-n(\d+(?:\.\d+)*)-latest-win64-gpl-shared-[\d.]+\.zip$")
 
+BUNDLES = {"base": ["ffmpeg", "ytdlp", "exiftool"]}
 GROUPS = {
-    "base": {"title": tr("FFmpeg, yt-dlp e ExifTool"), "size": 130_000_000,
-             "why": tr("converter, comprimir, baixar e ler metadados")},
-    "transcription": {"title": tr("Transcrição (Whisper large-v3-turbo)"),
+    "ffmpeg": {"title": "FFmpeg + FFprobe", "size": 105_000_000, "required": True,
+               "why": tr("converter, comprimir, extrair áudio e quadros")},
+    "ytdlp": {"title": "yt-dlp", "size": 20_000_000, "required": True, "why": tr("baixar vídeos e fotos por link")},
+    "exiftool": {"title": "ExifTool", "size": 12_000_000, "required": True, "why": tr("ler e limpar metadados")},
+    "transcription": {"title": tr("Transcrição (Whisper large-v3-turbo)"), "required": False,
                       "size": sum(w["size"] for w in LOCK["transcription"])
                       + sum(f["size"] for f in LOCK["model"]["files"]),
                       "why": tr("transcrever vídeo e áudio offline")},
     "gpu": {"title": tr("Aceleração NVIDIA (cuBLAS e cuDNN)"), "size": sum(w["size"] for w in LOCK["gpu"]),
-            "why": tr("transcrever várias vezes mais rápido na placa NVIDIA")},
+            "required": False, "why": tr("transcrever várias vezes mais rápido na placa NVIDIA")},
+    "deno": {"title": tr("Deno (JavaScript para o YouTube)"), "size": 45_000_000, "required": False,
+             "why": tr("o YouTube exige um motor JavaScript para liberar os vídeos")},
 }
+ENCODERS_NEEDED = ("libsvtav1", "libmp3lame", "libopus", "libvorbis", "libvpx-vp9", "aac")
+FFMPEG_FILES = ("ffmpeg.exe", "ffprobe.exe")
 
 
-class Cancelled(Exception):
-    pass
+def expand(groups):
+    out = []
+    for group in groups:
+        out.extend(BUNDLES.get(group, [group]))
+    return out
+
+
+def _tool(name):
+    """Path of a locally installed tool (inside media), or None."""
+    path = MEDIA / name
+    return path if path.is_file() else None
+
+
+def system_tool(name):
+    """Path of a tool found on the PC's PATH (never the local media folder), or None."""
+    found = shutil.which(name)
+    if found and Path(found).resolve().parent != MEDIA.resolve():
+        return Path(found)
+    return None
+
+
+def system_ffmpeg():
+    """Check the PC's own FFmpeg. Returns {'path','probe','version','missing'} or None when there is none."""
+    ffmpeg, ffprobe = system_tool("ffmpeg"), system_tool("ffprobe")
+    if not ffmpeg or not ffprobe:
+        return None
+    try:
+        flags = subprocess.CREATE_NO_WINDOW
+        out = subprocess.run([str(ffmpeg), "-hide_banner", "-encoders"], capture_output=True, text=True,
+                             timeout=30, creationflags=flags).stdout
+        version = subprocess.run([str(ffmpeg), "-version"], capture_output=True, text=True, timeout=30,
+                                 creationflags=flags).stdout.splitlines()[0]
+        filters = subprocess.run([str(ffmpeg), "-hide_banner", "-filters"], capture_output=True, text=True,
+                                 timeout=30, creationflags=flags).stdout
+    except (OSError, subprocess.SubprocessError, IndexError):
+        return None
+    missing = [name for name in ENCODERS_NEEDED if f" {name} " not in out]
+    if "libvmaf" not in filters:
+        missing.append("libvmaf")
+    return {"path": ffmpeg, "probe": ffprobe, "version": version.split(" Copyright")[0], "missing": missing}
+
+
+def using_system_ffmpeg():
+    return bool(load_setting("use_system_ffmpeg")) and not _tool("ffmpeg.exe") and system_ffmpeg() is not None
+
+
+def load_setting(key, default=None):
+    return i18n.load_settings().get(key, default)
+
+
+def apply_tool_paths(backend):
+    """Point backend.FFMPEG/FFPROBE at the PC's FFmpeg when the user chose that and no local copy exists."""
+    if using_system_ffmpeg():
+        found = system_ffmpeg()
+        backend.FFMPEG, backend.FFPROBE = found["path"], found["probe"]
+    else:
+        backend.FFMPEG, backend.FFPROBE = MEDIA / "ffmpeg.exe", MEDIA / "ffprobe.exe"
+
+
+PROTECTED = {"truststore", "typing-extensions", "typing_extensions", "pillow"}  # the app itself needs these
+
+
+def _transcription_files():
+    """Top-level entries in app/lib that the transcription wheels put there (read from each wheel's RECORD)."""
+    found = set()
+    for wheel in LOCK["transcription"]:
+        if wheel["name"].lower() in PROTECTED or wheel["name"] == "setuptools":
+            continue
+        for info in LIB.glob(f"{wheel['name'].replace('-', '_')}-*.dist-info"):
+            found.add(info)
+            record = info / "RECORD"
+            if record.is_file():
+                for line in record.read_text(encoding="utf-8", errors="replace").splitlines():
+                    top = line.split(",")[0].replace("\\", "/").split("/")[0]
+                    if top and not top.startswith(("..", "__pycache__")) and top not in ("bin", "_distutils_hack")                             and not top.endswith(".pth") and (LIB / top).exists():
+                        found.add(LIB / top)
+    return sorted(found)
+
+
+def files(group):
+    """Files and folders that belong to a group (what removing it moves to the Recycle Bin)."""
+    if group == "ffmpeg":
+        keep = {"yt-dlp.exe", "deno.exe", "exiftool"}
+        return [p for p in MEDIA.iterdir() if p.name not in keep and not p.name.endswith((".old", ".part"))] \
+            if MEDIA.exists() else []
+    if group == "ytdlp":
+        return [MEDIA / "yt-dlp.exe"]
+    if group == "exiftool":
+        return [MEDIA / "exiftool"]
+    if group == "deno":
+        return [MEDIA / "deno.exe"]
+    if group == "transcription":
+        return _transcription_files() + [MODEL]
+    if group == "gpu":
+        return [GPU]
+    raise KeyError(group)
 
 
 def installed(group):
-    if group == "base":
-        return all((MEDIA / name).is_file() for name in ("ffmpeg.exe", "ffprobe.exe", "yt-dlp.exe")) \
-            and (MEDIA / "exiftool" / "exiftool.exe").is_file()
+    if group in BUNDLES:
+        return all(installed(g) for g in BUNDLES[group])
+    if group == "ffmpeg":
+        return all((MEDIA / name).is_file() for name in FFMPEG_FILES) or using_system_ffmpeg()
+    if group == "ytdlp":
+        return (MEDIA / "yt-dlp.exe").is_file()
+    if group == "exiftool":
+        return (MEDIA / "exiftool" / "exiftool.exe").is_file()
+    if group == "deno":
+        return (MEDIA / "deno.exe").is_file() or system_tool("deno") is not None or system_tool("node") is not None
     if group == "transcription":
         return (LIB / "faster_whisper").is_dir() and (LIB / "ctranslate2").is_dir() \
             and all((MODEL / f["name"]).is_file() for f in LOCK["model"]["files"])
@@ -60,11 +170,13 @@ def installed(group):
 
 
 def missing(groups):
-    return [group for group in groups if not installed(group)]
+    return [group for group in expand(groups) if not installed(group)]
 
 
 def nvidia_present():
-    """True when the NVIDIA driver is installed (nvcuda.dll loads)."""
+    """True when an NVIDIA card is there (nvcuda.dll loads). FITA_FAKE_NO_NVIDIA=1 simulates a PC without one."""
+    if os.environ.get("FITA_FAKE_NO_NVIDIA"):
+        return False
     try:
         ctypes.WinDLL("nvcuda.dll")
         return True
@@ -73,8 +185,101 @@ def nvidia_present():
 
 
 def size_on_disk(group):
-    paths = {"base": [MEDIA], "transcription": [LIB, MODEL], "gpu": [GPU]}[group]
-    return sum(f.stat().st_size for path in paths if path.exists() for f in path.rglob("*") if f.is_file())
+    total = 0
+    for group in BUNDLES.get(group, [group]):
+        for path in files(group):
+            if path.is_file():
+                total += path.stat().st_size
+            elif path.is_dir():
+                total += sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+    return total
+
+
+def version_of(group):
+    """Installed version as short text ('' when unknown or not installed)."""
+    flags = subprocess.CREATE_NO_WINDOW
+
+    def run(args):
+        try:
+            return subprocess.run(args, capture_output=True, text=True, timeout=30, creationflags=flags).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    if group == "ffmpeg":
+        path = _tool("ffmpeg.exe") or (system_ffmpeg() or {}).get("path")
+        text = run([str(path), "-version"]).splitlines()[:1] if path else []
+        return text[0].replace("ffmpeg version ", "").split(" Copyright")[0].split("-")[0] if text else ""
+    if group == "ytdlp":
+        return run([str(MEDIA / "yt-dlp.exe"), "--version"]) if installed("ytdlp") else ""
+    if group == "exiftool":
+        return run([str(MEDIA / "exiftool" / "exiftool.exe"), "-ver"]) if installed("exiftool") else ""
+    if group == "deno":
+        path = _tool("deno.exe") or system_tool("deno")
+        if path:
+            return run([str(path), "--version"]).splitlines()[0].replace("deno ", "").split(" ")[0]
+        node = system_tool("node")
+        return "Node " + run([str(node), "--version"]).lstrip("v") if node else ""
+    if group == "transcription":
+        return LOCK["transcription"][0]["version"] if installed("transcription") else ""
+    if group == "gpu":
+        return LOCK["gpu"][0]["version"] if installed("gpu") else ""
+    return ""
+
+
+def where(group):
+    """'local' (inside Fita), 'system' (found on the PC) or '' (absent)."""
+    if group == "ffmpeg":
+        if all((MEDIA / n).is_file() for n in FFMPEG_FILES):
+            return "local"
+        return "system" if using_system_ffmpeg() else ""
+    if group == "deno":
+        if (MEDIA / "deno.exe").is_file():
+            return "local"
+        return "system" if (system_tool("deno") or system_tool("node")) else ""
+    return "local" if installed(group) else ""
+
+
+def status():
+    """One dict per component for the setup assistant and the Components screen."""
+    rows = []
+    sysff = system_ffmpeg()
+    for group, info in GROUPS.items():
+        present = installed(group)
+        row = {"id": group, "title": info["title"], "why": info["why"], "size": info["size"],
+               "required": info["required"], "installed": present, "where": where(group),
+               "version": version_of(group) if present else "", "disk": size_on_disk(group) if present else 0,
+               "available": True, "note": ""}
+        if group == "gpu" and not nvidia_present():
+            row["available"] = False
+            row["note"] = tr("Nenhuma placa NVIDIA encontrada neste PC.")
+        if group == "ffmpeg" and sysff and where("ffmpeg") != "local":
+            row["system"] = {"version": sysff["version"], "missing": sysff["missing"],
+                             "usable": not sysff["missing"], "chosen": using_system_ffmpeg()}
+        if group == "deno" and where("deno") == "system":
+            row["note"] = tr("Encontrado no PC; não precisa baixar.")
+        rows.append(row)
+    return rows
+
+
+def recycle(paths):
+    """Move paths to the Windows Recycle Bin (nothing is deleted for good)."""
+    import ctypes.wintypes as wt
+
+    class FileOp(ctypes.Structure):
+        _fields_ = [("hwnd", wt.HWND), ("wFunc", wt.UINT), ("pFrom", wt.LPCWSTR), ("pTo", wt.LPCWSTR),
+                    ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wt.BOOL),
+                    ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wt.LPCWSTR)]
+    existing = [str(Path(p)) for p in paths if Path(p).exists()]
+    if not existing:
+        return
+    op = FileOp(None, 3, "\0".join(existing) + "\0\0", None, 0x40 | 0x10 | 0x4 | 0x400, False, None, None)
+    code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if code or op.fAnyOperationsAborted:
+        raise RuntimeError(tr("Não consegui mover para a lixeira (código {code}).", code=code))
+
+
+def remove(group):
+    for member in BUNDLES.get(group, [group]):
+        recycle(files(member))
 
 
 # ---------------------------------------------------------------- download helpers
@@ -187,10 +392,14 @@ def _exiftool_url():
     return name, f"https://sourceforge.net/projects/exiftool/files/{name}/download"
 
 
-def install_base(work, callback, stop):
+def _verify(path, argument):
+    subprocess.run([str(path), argument], check=True, capture_output=True, timeout=60,
+                   creationflags=subprocess.CREATE_NO_WINDOW)
+
+
+def install_ffmpeg(work, callback, stop):
     ffmpeg = _ffmpeg_asset()
-    exif_name, exif_url = _exiftool_url()
-    progress = Progress(ffmpeg["size"] + 24_000_000 + 12_000_000, callback, stop)
+    progress = Progress(ffmpeg["size"], callback, stop)
     staged = work / "media"
     staged.mkdir()
     progress.step("FFmpeg")
@@ -202,9 +411,26 @@ def install_base(work, callback, stop):
                 (staged / name).write_bytes(bundle.read(member))
             elif member.endswith("/LICENSE.txt"):
                 (staged / "FFMPEG-LICENSE.txt").write_bytes(bundle.read(member))
+    _verify(staged / "ffmpeg.exe", "-version")
+    _verify(staged / "ffprobe.exe", "-version")
+    MEDIA.mkdir(exist_ok=True)
+    for item in staged.iterdir():
+        _replace(item, MEDIA / item.name)
+
+
+def install_ytdlp(work, callback, stop):
+    progress = Progress(20_000_000, callback, stop)
     progress.step("yt-dlp")
-    download("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe", staged / "yt-dlp.exe",
-             progress)
+    staged = download("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe", work / "yt-dlp.exe",
+                      progress)
+    _verify(staged, "--version")
+    MEDIA.mkdir(exist_ok=True)
+    _replace(staged, MEDIA / "yt-dlp.exe")
+
+
+def install_exiftool(work, callback, stop):
+    exif_name, exif_url = _exiftool_url()
+    progress = Progress(12_000_000, callback, stop)
     progress.step("ExifTool")
     archive = download(exif_url, work / exif_name, progress)
     with zipfile.ZipFile(archive) as bundle:
@@ -212,13 +438,21 @@ def install_base(work, callback, stop):
     top = next((work / "exif").iterdir())
     launcher = next(top.glob("exiftool*.exe"))
     launcher.rename(top / "exiftool.exe")
-    shutil.move(str(top), str(staged / "exiftool"))
-    for tool in ("ffmpeg.exe", "ffprobe.exe", "yt-dlp.exe"):
-        subprocess.run([str(staged / tool), "-version" if tool != "yt-dlp.exe" else "--version"], check=True,
-                       capture_output=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+    _verify(top / "exiftool.exe", "-ver")
     MEDIA.mkdir(exist_ok=True)
-    for item in staged.iterdir():
-        _replace(item, MEDIA / item.name)
+    _replace(top, MEDIA / "exiftool")
+
+
+def install_deno(work, callback, stop):
+    progress = Progress(45_000_000, callback, stop)
+    progress.step("Deno")
+    archive = download("https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip",
+                       work / "deno.zip", progress)
+    with zipfile.ZipFile(archive) as bundle:
+        bundle.extract("deno.exe", work / "deno")
+    _verify(work / "deno" / "deno.exe", "--version")
+    MEDIA.mkdir(exist_ok=True)
+    _replace(work / "deno" / "deno.exe", MEDIA / "deno.exe")
 
 
 def install_transcription(work, callback, stop):
@@ -260,11 +494,17 @@ def install_gpu(work, callback, stop):
     _replace(staged, GPU)
 
 
-INSTALLERS = {"base": install_base, "transcription": install_transcription, "gpu": install_gpu}
+INSTALLERS = {"ffmpeg": install_ffmpeg, "ytdlp": install_ytdlp, "exiftool": install_exiftool, "deno": install_deno,
+              "transcription": install_transcription, "gpu": install_gpu}
 
 
 def install(group, callback=None, stop=None):
-    """Download and install one group. callback(fraction, text) reports progress; stop is a threading.Event."""
+    """Download and install one group (or a bundle such as "base"). callback(fraction, text) reports progress."""
+    if group in BUNDLES:
+        parts = BUNDLES[group]
+        for index, part in enumerate(parts):
+            install(part, (lambda f, t, i=index: callback((i + f) / len(parts), t)) if callback else None, stop)
+        return
     cache = ROOT / ".fita-downloads"
     cache.mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=f"{group}-", dir=cache))

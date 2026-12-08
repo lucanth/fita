@@ -6,6 +6,7 @@ with the same {placeholders}. Exit code 1 when something is missing.
 """
 import ast
 import json
+import re
 import string
 import sys
 from pathlib import Path
@@ -26,6 +27,14 @@ def keys():
                     found.setdefault(first.value, f"{path.name}:{node.lineno}")
                 else:
                     print(f"WARNING {path.name}:{node.lineno}: tr() with a non-literal text")
+    # Front end: t("texto") calls in app/web/*.js (double-quoted literals only)
+    for path in sorted((APP / "web").glob("*.js")):
+        source = path.read_text(encoding="utf-8")
+        for match in re.finditer(r'(?<![\w$.])t\(\s*("(?:[^"\
+]|\.)*")', source):
+            text = json.loads(match.group(1))
+            if text.strip() and text not in (",",):
+                found.setdefault(text, f"{path.name}:{source.count(chr(10), 0, match.start()) + 1}")
     return found
 
 

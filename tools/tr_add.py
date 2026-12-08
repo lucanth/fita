@@ -1,4 +1,4 @@
-"""Add translations: reads JSON {"texto em português": ["English", "Español"]} from a file and merges it into
+r"""Add translations: reads JSON {"texto em português": ["English", "Español"]} from a file and merges it into
 app/locales/en.json and es.json (sorted, UTF-8). Usage: runtime\python.exe -I -X utf8 tools\tr_add.py novos.json"""
 import json
 import sys
