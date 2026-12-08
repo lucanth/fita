@@ -414,6 +414,8 @@ function buildComponents() {
     h("div", { class: "section-t", style: "margin-top:0" }, t("Obrigatórios")), list, h("div", { class: "section-t" }, t("Opcionais")), optList);
   let rows = [];
   async function load() {
+    try { rows = await api.components(true); } catch (e) { return; }
+    draw();
     try { rows = await api.components(); } catch (e) { return; }
     draw();
   }
@@ -478,7 +480,7 @@ function confirmBox(title, text, okLabel) {
 // ------------------------------------------------------------------ setup assistant (also used when a tool needs a component)
 async function openSetup({ ids, retry, required } = {}) {
   let rows;
-  try { rows = await api.components(); } catch (e) { return; }
+  try { rows = await api.components(true); } catch (e) { return; }
   const first = !ids;
   const show = rows.filter((c) => (ids ? ids.includes(c.id) : true));
   const picks = new Map();

@@ -73,7 +73,19 @@ def system_tool(name):
     return None
 
 
-def system_ffmpeg():
+_SYSTEM_FFMPEG = {"at": 0.0, "value": None}
+_VERSIONS = {}
+
+
+def system_ffmpeg(fresh=False):
+    """Cached (30 s) check of the PC's FFmpeg; see _probe_system_ffmpeg."""
+    import time
+    if fresh or time.time() - _SYSTEM_FFMPEG["at"] > 30:
+        _SYSTEM_FFMPEG.update(at=time.time(), value=_probe_system_ffmpeg())
+    return _SYSTEM_FFMPEG["value"]
+
+
+def _probe_system_ffmpeg():
     """Check the PC's own FFmpeg. Returns {'path','probe','version','missing'} or None when there is none."""
     ffmpeg, ffprobe = system_tool("ffmpeg"), system_tool("ffprobe")
     if not ffmpeg or not ffprobe:
@@ -196,6 +208,18 @@ def size_on_disk(group):
 
 
 def version_of(group):
+    """Installed version as short text; cached until the tool's file changes."""
+    paths = {"ffmpeg": MEDIA / "ffmpeg.exe", "ytdlp": MEDIA / "yt-dlp.exe", "exiftool": MEDIA / "exiftool" / "exiftool.exe",
+             "deno": MEDIA / "deno.exe"}
+    path = paths.get(group)
+    stamp = path.stat().st_mtime if path and path.exists() else None
+    key = (group, stamp, using_system_ffmpeg() if group == "ffmpeg" else None)
+    if key not in _VERSIONS:
+        _VERSIONS[key] = _version_of(group)
+    return _VERSIONS[key]
+
+
+def _version_of(group):
     """Installed version as short text ('' when unknown or not installed)."""
     flags = subprocess.CREATE_NO_WINDOW
 
@@ -238,15 +262,21 @@ def where(group):
     return "local" if installed(group) else ""
 
 
-def status():
+def status(fast=False):
     """One dict per component for the setup assistant and the Components screen."""
     rows = []
     sysff = system_ffmpeg()
+    from concurrent.futures import ThreadPoolExecutor
+    if fast:
+        versions = {g: "" for g in GROUPS}
+    else:
+        with ThreadPoolExecutor(6) as pool:  # each version check starts a program: do them side by side
+            versions = dict(zip(GROUPS, pool.map(lambda g: version_of(g) if installed(g) else "", GROUPS)))
     for group, info in GROUPS.items():
         present = installed(group)
         row = {"id": group, "title": info["title"], "why": info["why"], "size": info["size"],
                "required": info["required"], "installed": present, "where": where(group),
-               "version": version_of(group) if present else "", "disk": size_on_disk(group) if present else 0,
+               "version": versions[group], "disk": size_on_disk(group) if present and not fast else 0,
                "available": True, "note": ""}
         if group == "gpu" and not nvidia_present():
             row["available"] = False

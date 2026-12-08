@@ -193,9 +193,9 @@ class Api:
         if language != "pt":
             table = json.loads((Path(__file__).with_name("locales") / f"{language}.json").read_text(encoding="utf-8"))
         options = downloader.DownloadOptions()
-        status = components.status()
         first = not i18n.load_settings().get("setup_done") and any(
-            not row["installed"] and row["available"] for row in status)
+            not components.installed(group) for group in components.GROUPS
+            if group != "gpu" or components.nvidia_present())
         if not first:
             i18n.save_setting("setup_done", True)
         return {
@@ -206,7 +206,7 @@ class Api:
             "download": {"folder": str(downloads_folder() / "Fita"),
                          "modes": list(downloader.MODES.items()), "qualities": list(downloader.QUALITIES.items()),
                          "audio_formats": list(downloader.AUDIO_FORMATS.items()), "defaults": options.__dict__},
-            "compress": {"codec": "hevc_nvenc" if converter.nvenc_available() else "av1",
+            "compress": {"codec": "hevc_nvenc" if components.nvidia_present() else "av1",
                          "codecs": [[k, v[0]] for k, v in backend.CODECS.items()],
                          "levels": [list(backend.LEVELS[i]) for i in range(1, 6)]},
             "convert": {"frame_formats": [["jpg", "JPG"], ["webp", "WebP"], ["avif", "AVIF"]]},
@@ -542,8 +542,8 @@ class Api:
         self._engine.clear_finished()
 
     # ---- components
-    def components(self):
-        return components.status()
+    def components(self, fast=False):
+        return components.status(bool(fast))
 
     def component_install(self, ids, update=False):
         for group in components.expand(ids):
@@ -571,6 +571,7 @@ class Api:
 
     def set_use_system_ffmpeg(self, on):
         i18n.save_setting("use_system_ffmpeg", bool(on))
+        components.system_ffmpeg(fresh=True)
         components.apply_tool_paths(backend)
 
 
@@ -636,6 +637,23 @@ def main():
         api._engine.shutdown()
         return True
 
+    def test_hook():
+        # Dev only: FITA_TEST_DIR/in.js is run in the page and its result lands in out.json (used by the e2e tests).
+        folder = Path(os.environ["FITA_TEST_DIR"])
+        while True:
+            script = folder / "in.js"
+            if script.is_file():
+                code = script.read_text(encoding="utf-8")
+                script.unlink()
+                try:
+                    result = window.evaluate_js(code)
+                except Exception as error:
+                    result = {"exception": str(error)}
+                (folder / "out.json").write_text(json.dumps(result, ensure_ascii=False, default=str), encoding="utf-8")
+            Event().wait(0.2)
+
+    if os.environ.get("FITA_TEST_DIR"):
+        Thread(target=test_hook, daemon=True).start()
     window.events.loaded += on_loaded
     window.events.shown += on_shown
     window.events.closing += on_closing
