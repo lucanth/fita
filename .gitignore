@@ -28,3 +28,9 @@ Fita - */
 .env
 *.log
 /PLANO_FITA_1.2.md
+
+# Local preview output
+/.playwright-mcp/
+/prints/
+/tools/mock_tr.js
+/.webview/
