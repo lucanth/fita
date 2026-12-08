@@ -1,0 +1,294 @@
+"""Link downloader built on the bundled yt-dlp.exe (YouTube, Instagram, Facebook, X, TikTok and ~1800 sites)."""
+from dataclasses import dataclass
+from pathlib import Path
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from threading import Thread
+
+import backend
+import facebook
+import instagram
+
+YTDLP = backend.ROOT / "media" / "yt-dlp.exe"
+MODES = {"auto": "Vídeo + áudio", "audio": "Só áudio", "mute": "Só vídeo (sem som)"}
+QUALITIES = {"best": "Melhor disponível", "2160": "4K (2160p)", "1440": "1440p", "1080": "1080p",
+             "720": "720p", "480": "480p", "360": "360p"}
+AUDIO_FORMATS = {"mp3": "MP3 320 kbps", "m4a": "M4A (AAC)", "opus": "Opus", "wav": "WAV"}
+PROGRESS = "FITA|"
+# Full links, plus bare links of the common sites ("instagram.com/p/..." pasted without https://).
+URL = re.compile(r"(?:https?://|(?<![\w./])(?:www\.|m\.)?(?:instagram\.com|youtube\.com|youtu\.be|facebook\.com|"
+                 r"fb\.watch|x\.com|twitter\.com|tiktok\.com|vm\.tiktok\.com)/)[^\s|<>\"'\]\[(){}]+", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class DownloadOptions:
+    mode: str = "auto"
+    quality: str = "best"
+    audio_format: str = "mp3"
+    compatible: bool = True
+    playlist: bool = False
+
+
+def extract_urls(raw):
+    """Pull every http(s) link out of pasted or dropped text, keeping order and dropping repeats."""
+    seen, urls = set(), []
+    for match in URL.findall(raw or ""):
+        url = match.rstrip(").,;:!?\"'>]")
+        if not url.lower().startswith("http"):
+            url = "https://" + url
+        if instagram.is_instagram(url) and not instagram.is_profile(url):
+            url = instagram.clean(url)
+        if url not in seen:
+            seen.add(url)
+            urls.append(url)
+    return urls
+
+
+def js_runtime_args():
+    # YouTube needs a JS runtime since yt-dlp 2025.11. Deno is the default; Node works too.
+    if (backend.ROOT / "media" / "deno.exe").is_file():
+        return ["--js-runtimes", f"deno:{backend.ROOT / 'media' / 'deno.exe'}"]
+    if shutil.which("deno"):
+        return []
+    if shutil.which("node"):
+        return ["--js-runtimes", "node"]
+    return []
+
+
+def format_args(options):
+    height = "" if options.quality == "best" else f"[height<={options.quality}]"
+    if options.mode == "audio":
+        # Converted afterwards by Fita's own FFmpeg step (yt-dlp's -x needs ffprobe, which is not bundled).
+        preferred = {"m4a": "ba[ext=m4a]/", "opus": "ba[acodec^=opus]/"}.get(options.audio_format, "")
+        return ["-f", f"{preferred}ba/b"]
+    if options.mode == "mute":
+        if options.compatible:
+            selector = f"bv*[vcodec^=avc1]{height}/bv*{height}[ext=mp4]/bv*{height}/b{height}/b"
+        else:
+            selector = f"bv*{height}/b{height}/b"
+        return ["-f", selector, "--merge-output-format", "mp4/mkv"]
+    if options.compatible:
+        # H.264 + AAC in MP4 opens everywhere (phones, editors, WhatsApp). Falls back to the best there is.
+        selector = (f"bv*[vcodec^=avc1]{height}+ba[ext=m4a]/b[ext=mp4][vcodec^=avc1]{height}/"
+                    f"bv*{height}[ext=mp4]+ba[ext=m4a]/b{height}[ext=mp4]/bv*{height}+ba/b{height}/bv*+ba/b")
+        return ["-f", selector, "-S", "res,fps,vcodec:h264,acodec:aac", "--merge-output-format", "mp4"]
+    selector = f"bv*{height}+ba/b{height}/bv*+ba/b"
+    return ["-f", selector, "--merge-output-format", "mp4/mkv"]
+
+
+def command(url, options, folder):
+    template = "%(title).90B [%(id)s].%(ext)s"
+    if options.playlist:
+        template = "%(playlist_title|Lista).60B/%(playlist_index|0)03d - " + template
+    return [
+        str(YTDLP), "--ignore-config", "--no-colors", "--newline", "--progress", "--no-simulate", "--no-mtime", "--no-part",
+        "--windows-filenames", "--ffmpeg-location", str(backend.FFMPEG),
+        "--yes-playlist" if options.playlist else "--no-playlist",
+        "--progress-template",
+        f"download:{PROGRESS}%(progress.downloaded_bytes)s|%(progress.total_bytes)s|"
+        f"%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        "--print", f"before_dl:TITLE|%(title)s",
+        "--print", "after_move:FILE|%(filepath)s",
+        "-P", str(folder), "-o", template,
+        *js_runtime_args(), *format_args(options),
+        *(["--ignore-no-formats-error"] if instagram.is_instagram(url) else []), "--", url,
+    ]
+
+
+def friendly_error(lines):
+    text = "\n".join(lines)
+    checks = [
+        ("Unsupported URL", "Site ou link não suportado."),
+        ("is not a valid URL", "Link inválido."),
+        ("Private video", "Vídeo privado."),
+        ("Video unavailable", "Vídeo indisponível ou removido."),
+        ("This video is unavailable", "Vídeo indisponível ou removido."),
+        ("HTTP Error 404", "Link não encontrado (404)."),
+        ("HTTP Error 429", "O site limitou os downloads (muitas requisições). Tente de novo em alguns minutos."),
+        ("Requested format is not available", "Qualidade pedida não existe para este vídeo. Escolha \"Melhor disponível\"."),
+        ("No video formats found", "Nenhum vídeo encontrado neste link."),
+        ("No video found", "Nenhum vídeo encontrado: post apagado, privado ou só para quem está logado."),
+        ("No video could be found", "Este post não tem vídeo."),
+        ("There is no video in this post", "Este post não tem vídeo."),
+        ("IP address is blocked", "O site bloqueou o acesso a este post a partir do seu IP ou país."),
+        ("Sign in to confirm", "O YouTube pediu confirmação. Atualize o baixador e tente de novo."),
+        ("login required", "O site pediu login para este conteúdo."),
+        ("Unable to resolve", "Sem internet ou site fora do ar."),
+        ("getaddrinfo failed", "Sem internet ou site fora do ar."),
+    ]
+    for needle, message in checks:
+        if needle.lower() in text.lower():
+            return message
+    errors = [line.removeprefix("ERROR: ") for line in lines if line.startswith("ERROR")]
+    return (errors[-1] if errors else (lines[-1] if lines else "Falha no download."))[:300]
+
+
+def strip_audio(path, stop):
+    draft = path.with_name(f".fita-mudo-{path.name}")
+    backend.run_ffmpeg(["-i", str(path), "-map", "0:v", "-c", "copy", "-an", str(draft)], stop, overwrite=True)
+    draft.replace(path)
+
+
+def download(url, options, folder, stop, emit):
+    """Download one link. emit(kind, value): 'title', 'progress' (0-1 or None), 'speed', 'stage'. Returns file list."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    if instagram.is_instagram(url):
+        if instagram.is_profile(url):
+            return instagram.download_profile_picture(url, folder, stop, emit)
+        url = instagram.clean(url)
+        if instagram.is_post(url):
+            photos, has_video = instagram.download_photos(url, folder, YTDLP, stop, emit)
+            if photos and not has_video:
+                return photos
+            try:
+                return photos + download_media(url, options, folder, stop, emit)
+            except RuntimeError:
+                if photos:
+                    return photos
+                raise
+    if facebook.is_facebook(url) and not facebook.is_video_link(url):
+        # Photo or post link: yt-dlp only knows Facebook videos.
+        photos = facebook.download_photos(url, folder, stop, emit)
+        if photos:
+            return photos
+        try:
+            return download_media(url, options, folder, stop, emit)
+        except RuntimeError:
+            raise RuntimeError("Nenhuma foto ou vídeo público encontrado neste post do Facebook.") from None
+    return download_media(url, options, folder, stop, emit)
+
+
+def download_media(url, options, folder, stop, emit):
+    if options.mode != "audio":
+        files = fetch(url, options, folder, stop, emit)
+        return [make_compatible(path, stop, emit) for path in files] if options.compatible else files
+    import converter
+    with tempfile.TemporaryDirectory(prefix=".fita-audio-", dir=folder) as staging:
+        results = []
+        for path in fetch(url, options, Path(staging), stop, emit):
+            emit("stage", f"Convertendo para {options.audio_format.upper()}…")
+            info = backend.probe(path)
+            if not info or not info.audio:
+                raise RuntimeError("O link não tem faixa de áudio.")
+            target = folder / path.relative_to(staging).parent
+            output, _ = converter.convert(path, info, options.audio_format, target, stop)
+            results.append(output)
+        return results
+
+
+def make_compatible(path, stop, emit):
+    """Sites like Instagram only offer VP9 at full size: re-encode to H.264 so it opens everywhere."""
+    info = backend.probe(path)
+    if not info or info.kind != "video" or info.video_codec in ("h264", "hevc"):
+        return path
+    import converter
+    emit("stage", "Convertendo para H.264 (abre em tudo)…")
+    with tempfile.TemporaryDirectory(prefix=".fita-h264-", dir=path.parent) as staging:
+        output, _ = converter.convert(path, info, "mp4", Path(staging), stop)
+        target = path.with_suffix(".mp4")
+        output.replace(target)
+    if target != path:
+        path.unlink(missing_ok=True)
+    return target
+
+
+def existing(path, folder):
+    """The printed path, or the file in the folder with the same [id] when the name came back mangled."""
+    if path.exists():
+        return path
+    match = re.search(r"\[([^\[\]]+)\]\.\w+$", path.name)
+    if match:
+        found = sorted(Path(folder).rglob(f"*[[]{match.group(1)}[]].*"), key=lambda p: p.stat().st_mtime)
+        if found:
+            return found[-1]
+    return path
+
+
+def fetch(url, options, folder, stop, emit):
+    if not YTDLP.is_file():
+        raise RuntimeError("yt-dlp.exe não encontrado na pasta media.")
+    files, tail = [], []
+    with tempfile.TemporaryFile() as errors:
+        # UTF-8 output: with the console code page, titles with symbols (｜, emoji) came back as "?" and the
+        # printed path pointed to no file, so the H.264 step was skipped (fixed 07/12/2026).
+        environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+        process = subprocess.Popen(command(url, options, folder), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=errors, env=environment, creationflags=subprocess.CREATE_NO_WINDOW)
+
+        def read():
+            for raw in process.stdout:
+                line = raw.decode("utf-8", errors="replace").strip()
+                if line.startswith(PROGRESS):
+                    done, total, guess, speed, eta = (line[len(PROGRESS):].split("|") + [""] * 5)[:5]
+                    size = number(total) or number(guess)
+                    emit("progress", min(1.0, number(done) / size) if size else None)
+                    emit("speed", (number(speed), number(eta)))
+                elif line.startswith("TITLE|"):
+                    emit("title", line[6:])
+                elif line.startswith("FILE|"):
+                    files.append(Path(line[5:]))
+                elif line.startswith(("[Merger]", "[ExtractAudio]", "[VideoConvertor]", "[FixupM3u8]")):
+                    emit("stage", "Finalizando…")
+                elif line:
+                    tail.append(line)
+                    del tail[:-20]
+
+        reader = Thread(target=read, daemon=True)
+        reader.start()
+        while process.poll() is None:
+            if stop.wait(0.2):
+                process.kill()
+                process.wait()
+                raise backend.Cancelled
+        reader.join(5)
+        if process.returncode:
+            errors.seek(0)
+            lines = [line.strip() for line in errors.read(200_000).decode("utf-8", errors="replace").splitlines()
+                     if line.strip() and not line.startswith("WARNING")]
+            raise RuntimeError(friendly_error(lines + tail))
+    files = [existing(path, folder) for path in files]
+    if options.mode == "mute":
+        for path in files:
+            info = backend.probe(path)
+            if info and info.audio:
+                strip_audio(path, stop)
+    if not files:
+        raise RuntimeError("O site não entregou nenhum arquivo.")
+    return files
+
+
+def number(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def human_speed(speed):
+    return f"{backend.human_size(speed)}/s" if speed else ""
+
+
+def update_tool():
+    """Run yt-dlp's self-update. Returns a short message."""
+    result = subprocess.run([str(YTDLP), "-U"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                            creationflags=subprocess.CREATE_NO_WINDOW, timeout=180)
+    lines = [line.strip() for line in (result.stdout + result.stderr).splitlines() if line.strip()]
+    for line in reversed(lines):
+        if "up to date" in line.lower() or "já" in line.lower():
+            return "O baixador já está na versão mais nova."
+        if "updated" in line.lower():
+            return "Baixador atualizado. " + line
+    return lines[-1] if lines else "Atualização concluída."
+
+
+def version():
+    try:
+        result = subprocess.run([str(YTDLP), "--version"], capture_output=True, text=True, timeout=30,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+        return result.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""

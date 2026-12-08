@@ -1,0 +1,28 @@
+# Runtime and components (shipped in the release zip or downloaded by the app on first use)
+/runtime/
+/media/
+/models/
+/gpu/
+/app/lib/
+/.fita-downloads/
+/dist/
+*.exe
+__pycache__/
+*.pyc
+
+# Output folders the app may create next to it
+Fita - */
+
+# Local notes and tooling (not part of the project)
+/CONTINUAR.md
+/ESTADO_ATUAL.md
+/MEMORIA_PROJETO.md
+/PROMPT_NOVO_CHAT.md
+/LEIA-ME.txt
+/CLAUDE.md
+/AGENTS.md
+/.claude/
+/app/icone_antigo/
+/app/logo_1024.png
+.env
+*.log
