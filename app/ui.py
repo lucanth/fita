@@ -21,6 +21,8 @@ import converter
 import downloader
 import i18n
 import images
+import instagram
+import instagram_full
 import metadata
 import updater
 from i18n import tr
@@ -187,6 +189,7 @@ class Api:
         self._estimate_stop = Event()
         self._open_files = [a for a in sys.argv[1:] if Path(a).exists()]
         self._update = None
+        self._ig = None  # instagram_full.Session, set in main()
         if i18n.load_settings().get("check_updates", True):
             Thread(target=self._check_update, daemon=True).start()
 
@@ -345,9 +348,44 @@ class Api:
         opts = downloader.DownloadOptions(mode=options["mode"], quality=options["quality"],
                                           audio_format=options["audio_format"], compatible=bool(options["compatible"]),
                                           playlist=bool(options["playlist"]))
+        full = bool(options.get("ig_full"))
         for url in urls:
-            self._add_download(url, opts, Path(folder))
+            if full and instagram.is_instagram(url) and instagram.is_profile(url):
+                self._add_ig_full(url, Path(folder))
+            else:
+                self._add_download(url, opts, Path(folder))
         return {"count": len(urls)}
+
+    # ---- Instagram full profile (uses the Fita Instagram session only when the option is on)
+    def ig_status(self):
+        return self._ig.status()
+
+    def ig_login(self):
+        self._ig.open_login()
+        return True
+
+    def ig_logout(self):
+        return self._ig.logout()
+
+    def _add_ig_full(self, url, folder):
+        def run(unit):
+            def emit(kind, value):
+                if kind == "title":
+                    unit["title"] = value
+                elif kind == "progress":
+                    unit["progress"] = value
+                elif kind == "stage":
+                    unit["message"] = value
+            try:
+                files, root, counts = instagram_full.download(url, folder, self._ig, unit["stop"], emit)
+            except Exception as error:
+                import traceback
+                instagram_full.log("download failed: " + "".join(traceback.format_exception(error))[-1500:])
+                raise
+            unit["outputs"] = [str(root)]
+            size = sum(f.stat().st_size for f in set(files) if f.is_file())
+            return tr("Pronto · {human_size}", human_size=backend.human_size(size)) + f" · {counts}"
+        self._engine.add("download", url, run, lane="net", detail="instagram.com", folder=folder)
 
     def _add_download(self, url, opts, folder):
         def run(unit):
@@ -629,6 +667,7 @@ def main():
     window = webview.create_window("Fita", url=str(WEB / "index.html"), js_api=api, width=1180, height=760,
                                    min_size=(940, 600), background_color="#0A1114")
     api._window = window
+    api._ig = instagram_full.Session(webview)
 
     def on_drop(event):
         paths = [f.get("pywebviewFullPath") for f in event["dataTransfer"].get("files", []) if f.get("pywebviewFullPath")]
@@ -653,6 +692,12 @@ def main():
             if answer != 6:
                 return False
         api._engine.shutdown()
+        for extra in list(webview.windows):
+            if extra is not window:
+                try:
+                    extra.destroy()
+                except Exception:
+                    pass
         return True
 
     def test_hook():
@@ -675,7 +720,7 @@ def main():
     window.events.loaded += on_loaded
     window.events.shown += on_shown
     window.events.closing += on_closing
-    webview.start(gui="edgechromium")
+    webview.start(gui="edgechromium", private_mode=False, storage_path=str(instagram_full.data_dir()))
     os._exit(0)  # worker threads are daemons; make sure nothing keeps the process alive
 
 

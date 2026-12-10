@@ -186,18 +186,38 @@ function buildDownload() {
   const audioFmt = select(CFG.download.audio_formats, "mp3");
   const compat = toggle(null, true);
   const playlist = toggle(null, false);
+  // Instagram full profile: off by default; the Fita Instagram session is used only while it is on.
+  const igState = h("span", { class: "hint" });
+  const igButton = h("button", { class: "btn sm", type: "button" });
+  const igRow = h("div", { class: "hint ig-account hidden", style: "display:flex;align-items:center;gap:10px;margin-top:8px" }, igState, igButton);
+  let igLogged = false, igPoll = null;
+  const igRefresh = async () => {
+    const st = await api.ig_status();
+    igLogged = !!(st && st.logged);
+    igState.textContent = igLogged ? t("Sessão do Instagram ativa no Fita") : t("Não conectado: entre no Instagram para baixar destaques e marcados");
+    igButton.textContent = igLogged ? t("Sair do Instagram") : t("Entrar no Instagram");
+  };
+  igButton.onclick = async () => {
+    if (igLogged) { await api.ig_logout(); igRefresh(); return; }
+    await api.ig_login();
+    toast(t("Faça o login na janela do Instagram e feche a janela quando terminar."));
+    clearInterval(igPoll);
+    igPoll = setInterval(async () => { await igRefresh(); if (igLogged) { clearInterval(igPoll); toast(t("Instagram conectado."), "ok"); } }, 4000);
+  };
+  const igFull = toggle(null, false, (on) => { igRow.classList.toggle("hidden", !on); if (on) igRefresh(); });
   const qualityField = field(t("Qualidade do vídeo"), null, quality);
   const audioField = field(t("Formato do áudio"), null, audioFmt);
   audioField.classList.add("hidden");
   const folder = folderRow(CFG.download.folder);
   const go = primary(t("Baixar"), "download");
-  go.onclick = () => submit(go, () => api.submit_download(links.value, { mode: mode.value, quality: quality.value, audio_format: audioFmt.value, compatible: compat.input.checked, playlist: playlist.input.checked }, folder.value), () => { links.value = ""; });
+  go.onclick = () => submit(go, () => api.submit_download(links.value, { mode: mode.value, quality: quality.value, audio_format: audioFmt.value, compatible: compat.input.checked, playlist: playlist.input.checked, ig_full: igFull.input.checked }, folder.value), () => { links.value = ""; });
   const el = h("div", { class: "page stack" }, head(def),
     h("div", { class: "card", style: "padding:14px" }, links),
     card(field(t("O que baixar"), null, mode), qualityField, audioField,
       field(t("Compatível com tudo"), t("Converte para H.264 + AAC quando precisar, para abrir em qualquer aparelho"), compat),
-      field(t("Playlist inteira"), t("Se o link for de uma playlist, baixa todos os vídeos"), playlist)),
-    folder, runbar(go, t("Instagram: posts, reels, carrosséis e foto de perfil. Sem login.")));
+      field(t("Playlist inteira"), t("Se o link for de uma playlist, baixa todos os vídeos"), playlist),
+      h("div", null, field(t("Perfil completo (só Instagram)"), t("Com o link de um perfil, baixa posts, reels, marcados, destaques e a foto de perfil em alta, cada um na sua subpasta dentro de uma pasta com o @. Usa a sua sessão do Instagram só com esta opção ligada."), igFull), igRow)),
+    folder, runbar(go, t("Instagram: posts, reels, carrosséis e foto de perfil sem login; perfil completo com a opção acima.")));
   return { el, dropText: (txt) => { links.value = (links.value.trim() + "\n" + txt).trim(); }, show: () => links.focus() };
 }
 

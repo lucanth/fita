@@ -5,6 +5,7 @@
 /gpu/
 /app/lib/
 /.fita-downloads/
+/data/
 /fita_settings.json
 /dist/
 *.exe
