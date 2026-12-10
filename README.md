@@ -43,7 +43,7 @@ The first time you open Fita, a **setup assistant** checks your PC and shows wha
 
 | Screen | What it does |
 |---|---|
-| **Download** | Paste one or many links — even messy text like a list of browser tabs; Fita picks out the links, cleans tracking junk and removes duplicates. Modes: video + audio, audio only (MP3, M4A, Opus, WAV) or video only, with quality choice. Instagram works **with the link only, no login**: reels, videos, photos and full carousels at original size and aspect ratio; a profile link saves the profile picture. Facebook: videos, reels and public photos/posts. |
+| **Download** | Paste one or many links — even messy text like a list of browser tabs; Fita picks out the links, cleans tracking junk and removes duplicates. Modes: video + audio, audio only (MP3, M4A, Opus, WAV) or video only, with quality choice. Instagram works **with the link only, no login**: reels, videos, photos and full carousels at original size and aspect ratio; a profile link saves the profile picture. **Full profile (Instagram only, optional):** turn it on, log in once in a Fita window, and a profile link saves everything into a folder named after the account: the profile picture at full size plus `Posts`, `Reels`, `Tagged`, `Highlights` (one folder per highlight) and `All`. Fita browses the profile like a person at a human pace and stops at the first sign of rate limiting. Facebook: videos, reels and public photos/posts. |
 | **Transcribe** | Video or audio (or a whole folder) to Markdown with timestamps and low-confidence passages flagged. Offline, Whisper large-v3-turbo, fast on NVIDIA. |
 | **Compress video** | By quality level (1 = least loss … 5 = smallest file) **or to a final size in MB** that is respected (constant-bitrate encoding, one automatic retry if it overshoots, video copied untouched when it already fits). Preview estimate and a VMAF score at the end. Codecs: AV1 (smallest, CPU), H.265 and H.264 (fast, NVIDIA GPU). |
 | **Convert** | *Format* (audio and video; MKV → MP4 is instant and lossless when the video is already H.264/H.265), *Extract audio* (WAV / MP3) and *Frames* (a picture every 0.1–60 s as JPG, WebP or AVIF). Nothing is overwritten. |
@@ -92,7 +92,8 @@ Downloads are written to a staging folder and moved into place only when complet
 
 ## Privacy
 
-- No account and no login. Instagram and Facebook are read the same way a logged-out visitor sees them.
+- No account and no login by default. Instagram and Facebook are read the same way a logged-out visitor sees them.
+- The optional Instagram full profile uses a session you create by logging in inside a Fita window. It is stored only on your PC (`data\` next to the app), is used only while that option is on, and "Log out of Instagram" removes it. Use a secondary account if you download a lot: Instagram may limit accounts that browse heavily.
 - No telemetry or analytics. The only network traffic is the links you ask Fita to download and the component downloads listed above. Fita also asks GitHub once at start whether a newer release exists (one anonymous request, nothing sent); if so, a "New version" button appears in the sidebar. Turn it off with `"check_updates": false` in `fita_settings.json`.
 - For some Facebook posts Fita opens the page invisibly in your installed Chrome, Edge or Brave, using a temporary profile without your logins.
 
@@ -128,6 +129,7 @@ app/
   backend.py                   transcription, audio, frames, compression (FFmpeg / faster-whisper)
   downloader.py                yt-dlp wrapper, link extraction, H.264 conversion
   instagram.py, facebook.py    photo/carousel/profile-picture support
+  instagram_full.py            Instagram full profile (logged-in, browses like a person)
   converter.py, images.py, metadata.py
   components.py, components_lock.json   detection, install, update and removal of components
 launcher/Fita.cs               Fita.exe source (compiled with the C# compiler built into Windows)
@@ -137,7 +139,7 @@ tools/                         release, icon, lock-file and test scripts
 
 ## Roadmap
 
-- Instagram profiles, stories and highlights are **not** planned: Instagram only serves them to logged-in accounts, and Fita does not ask for logins or use third-party sites.
+- Current Instagram stories (24 h) are not downloaded yet; highlights are.
 
 Issues and pull requests are welcome.
 
