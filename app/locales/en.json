@@ -123,7 +123,6 @@
  "Formato do áudio": "Audio format",
  "Formato não suportado.": "Unsupported format.",
  "Formatos de áudio": "Audio formats",
- "Formatos, áudio e quadros de um vídeo": "Formats, audio and frames of a video",
  "Forte": "Strong",
  "Foto do Facebook": "Facebook photo",
  "Foto {fbid}": "Photo {fbid}",
@@ -369,5 +368,14 @@
  "{posts} posts · {reels} reels · {tagged} marcados · {highlights} destaques": "{posts} posts · {reels} reels · {tagged} tagged · {highlights} highlights",
  "Abrindo o destaque {done} de {total}…": "Opening highlight {done} of {total}…",
  "{label}: {count} itens…": "{label}: {count} items…",
- "Abrindo post {done} de {total}…": "Opening post {done} of {total}…"
+ "Abrindo post {done} de {total}…": "Opening post {done} of {total}…",
+ " · animação mantida": " · animation kept",
+ "Converta imagens separadas de vídeos e áudios.": "Convert images separately from videos and audio.",
+ "ICO · ícone": "ICO · icon",
+ "Imagens em qualidade alta; a transparência é mantida onde o formato aceita (JPG fica com fundo branco).": "Images at high quality; transparency is kept where the format supports it (JPG gets a white background).",
+ "PNG · sem perda": "PNG · lossless",
+ "TIFF · sem perda": "TIFF · lossless",
+ "Vídeo, áudio e imagem em outros formatos; áudio e quadros de um vídeo": "Video, audio and images to other formats; audio and frames from a video",
+ "Vídeo, áudio ou imagem (PNG, JPG, WebP, AVIF, HEIC, GIF…)": "Video, audio or image (PNG, JPG, WebP, AVIF, HEIC, GIF…)",
+ "WebP · sem perda": "WebP · lossless"
 }

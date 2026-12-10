@@ -15,6 +15,10 @@ OUTPUTS = {"keep": tr("Manter o formato"), "jpg": "JPG", "webp": "WebP", "avif":
 QUALITIES = {"high": (tr("Alta"), 90), "balanced": (tr("Equilibrada"), 80), "small": (tr("Pequena"), 68)}
 WIDTHS = {"0": tr("Tamanho original"), "3840": tr("Até 3840 px (4K)"), "2560": tr("Até 2560 px"), "1920": tr("Até 1920 px (Full HD)"),
           "1280": tr("Até 1280 px"), "1080": tr("Até 1080 px (Instagram)")}
+# Converter page: every common image format (10/12/2026). Lossy formats at high quality; transparency kept
+# wherever the format has it (JPG and BMP-less viewers get a white background only for JPG).
+CONVERT_TARGETS = {"jpg": "JPG", "png": tr("PNG · sem perda"), "webp": "WebP", "webp_lossless": tr("WebP · sem perda"),
+                   "avif": "AVIF", "gif": "GIF", "bmp": "BMP", "tiff": tr("TIFF · sem perda"), "ico": tr("ICO · ícone")}
 SAVE_AS = {"jpg": "JPEG", "webp": "WEBP", "avif": "AVIF", "png": "PNG", "gif": "GIF", "tiff": "TIFF"}
 
 
@@ -95,6 +99,64 @@ def encode(image, fmt, options, icc):
     elif fmt == "tiff":
         image.save(buffer, "TIFF", compression="tiff_adobe_deflate", **extra)
     return buffer.getvalue()
+
+
+def convert(path, folder, target):
+    """Convert one image to another format (Converter page). Returns (output path, note)."""
+    Image, ImageOps = pil()
+    path, folder = Path(path), Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    quality = QUALITIES["high"][1]
+    with open_image(path) as image:
+        icc = image.info.get("icc_profile")
+        animated = getattr(image, "is_animated", False) and target in ("gif", "webp", "webp_lossless")
+        buffer = io.BytesIO()
+        extra = {"icc_profile": icc} if icc and target in ("jpg", "webp", "webp_lossless", "avif", "png", "tiff") else {}
+        if animated:
+            duration = image.info.get("duration", 100)
+            if target == "gif":
+                image.save(buffer, "GIF", save_all=True, optimize=True, loop=image.info.get("loop", 0), duration=duration)
+            else:
+                image.save(buffer, "WEBP", save_all=True, lossless=target == "webp_lossless", quality=quality,
+                           method=4, loop=image.info.get("loop", 0), duration=duration)
+        else:
+            image = ImageOps.exif_transpose(image)
+            if image.mode.startswith("I;16") or image.mode == "I":
+                # 16-bit grayscale: scale to 8 bits (a plain convert clips everything above 255 to white)
+                image = image.convert("I").point(lambda v: v * (1 / 256)).convert("L")
+            elif image.mode == "F":
+                image = image.convert("L")
+            elif image.mode not in ("RGB", "RGBA", "L", "LA", "P", "1", "CMYK"):
+                image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+            if target in ("jpg", "png", "webp", "avif", "gif", "tiff"):
+                fmt = target
+                data = encode(image, fmt, ImageOptions(output=fmt, quality="high"), icc)
+                buffer.write(data)
+            elif target == "webp_lossless":
+                image.save(buffer, "WEBP", lossless=True, quality=100, method=4, **extra)
+            elif target == "bmp":
+                # BMP viewers ignore alpha: flatten transparency onto white, like JPG
+                if "A" in image.getbands() or image.mode == "P" or "transparency" in image.info:
+                    rgba = image.convert("RGBA")
+                    image = Image.new("RGB", rgba.size, (255, 255, 255))
+                    image.paste(rgba, mask=rgba.getchannel("A"))
+                elif image.mode not in ("RGB", "L", "1"):
+                    image = image.convert("RGB")
+                image.save(buffer, "BMP")
+            elif target == "ico":
+                rgba = image.convert("RGBA")
+                side = max(rgba.size)
+                square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+                square.paste(rgba, ((side - rgba.width) // 2, (side - rgba.height) // 2))
+                sizes = [(s, s) for s in (16, 24, 32, 48, 64, 128, 256) if s <= side] or [(side, side)]
+                square.save(buffer, "ICO", sizes=sizes)
+            else:
+                raise ValueError(target)
+    extension = {"webp_lossless": "webp", "tiff": "tif"}.get(target, target)
+    destination = unique(folder / f"{path.stem}.{extension}")
+    destination.write_bytes(buffer.getvalue())
+    note = CONVERT_TARGETS[target] + (tr(" · animação mantida") if animated else "")
+    return destination, note
 
 
 def unique(path):

@@ -18,7 +18,7 @@ O **Fita** é um app gratuito e open source para Windows que junta as tarefas de
 - **Baixar** vídeos, áudios e fotos do YouTube, Instagram, Facebook, X, TikTok e centenas de outros sites.
 - **Transcrever** vídeo e áudio para Markdown com marcações de tempo, offline, com o Whisper large-v3-turbo (rápido em placas NVIDIA).
 - **Comprimir** vídeos com nota de qualidade medida (VMAF) ou para um tamanho final em MB.
-- **Converter** áudio e vídeo entre os formatos comuns (MP3, WAV, M4A, OGG, Opus, FLAC, MP4, MKV, MOV, WEBM, GIF).
+- **Converter** áudio e vídeo entre os formatos comuns (MP3, WAV, M4A, OGG, Opus, FLAC, MP4, MKV, MOV, WEBM, GIF) e imagens (JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO; HEIC na entrada).
 - **Comprimir imagens** (JPG, PNG, WebP, AVIF, HEIC…) e tirar metadados ocultos, como a localização GPS.
 - **Extrair** a faixa de áudio e quadros dos vídeos.
 
@@ -46,7 +46,7 @@ Na primeira abertura, um **assistente de instalação** verifica o seu PC e most
 | **Baixar** | Cole um ou vários links — até texto bagunçado, como uma lista de abas do navegador; o Fita separa os links, limpa rastreadores e remove repetidos. Modos: vídeo + áudio, só áudio (MP3, M4A, Opus, WAV) ou só vídeo, com escolha de qualidade. O Instagram funciona **só com o link, sem login**: reels, vídeos, fotos e carrosséis completos no tamanho e proporção originais; link de perfil salva a foto de perfil. **Perfil completo (só Instagram, opcional):** ligue a opção, entre uma vez numa janela do Fita, e o link de um perfil salva tudo numa pasta com o nome da conta: a foto de perfil em tamanho cheio e as subpastas `Posts`, `Reels`, `Marcados`, `Destaques` (uma pasta por destaque) e `Tudo`. O Fita navega pelo perfil como uma pessoa, em ritmo humano, e para no primeiro sinal de limite. Facebook: vídeos, reels e fotos/posts públicos. |
 | **Transcrever** | Vídeo ou áudio (ou uma pasta inteira) para Markdown com marcações de tempo e trechos de baixa confiança sinalizados. Offline, Whisper large-v3-turbo, rápido em NVIDIA. |
 | **Comprimir vídeo** | Por nível de qualidade (1 = menor perda … 5 = menor arquivo) **ou por tamanho final em MB**, que é respeitado (codificação em bitrate constante, uma nova tentativa automática se passar, vídeo copiado sem mexer quando já cabe). Estimativa prévia e nota VMAF no fim. Codecs: AV1 (menor, CPU), H.265 e H.264 (rápidos, GPU NVIDIA). |
-| **Converter** | *Formato* (áudio e vídeo; MKV → MP4 é instantâneo e sem perda quando o vídeo já é H.264/H.265), *Extrair áudio* (WAV / MP3) e *Quadros* (uma imagem a cada 0,1–60 s em JPG, WebP ou AVIF). Nada é sobrescrito. |
+| **Converter** | *Formato* (áudio e vídeo; MKV → MP4 é instantâneo e sem perda quando o vídeo já é H.264/H.265; imagens para JPG, PNG, WebP, WebP sem perda, AVIF, GIF, BMP, TIFF ou ICO, mantendo transparência e animação do GIF onde o formato aceita), *Extrair áudio* (WAV / MP3) e *Quadros* (uma imagem a cada 0,1–60 s em JPG, WebP ou AVIF). Nada é sobrescrito. |
 | **Imagens** | Comprime fotos, mantendo o formato ou convertendo para WebP/AVIF, com largura máxima opcional. Mantém o original se o resultado não ficar menor. |
 | **Metadados** | Mostra os dados escondidos no arquivo (GPS, câmera, autor, datas, software) e salva uma cópia limpa sem recodificar. |
 | **Atividade** | Uma fila só para tudo: *Fazendo / Na fila / Prontos*, com cancelar e "mostrar na pasta". |

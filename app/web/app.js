@@ -168,7 +168,7 @@ const PAGE_DEFS = [
   { id: "download", icon: "download", label: () => t("Baixar"), sub: () => t("Vídeos, fotos e áudio a partir de um link") },
   { id: "transcribe", icon: "audio", label: () => t("Transcrever"), sub: () => t("Fala em texto, sem internet") },
   { id: "compress", icon: "compress", label: () => t("Comprimir vídeo"), sub: () => t("Arquivo menor, imagem praticamente igual") },
-  { id: "convert", icon: "convert", label: () => t("Converter"), sub: () => t("Formatos, áudio e quadros de um vídeo") },
+  { id: "convert", icon: "convert", label: () => t("Converter"), sub: () => t("Vídeo, áudio e imagem em outros formatos; áudio e quadros de um vídeo") },
   { id: "images", icon: "image", label: () => t("Imagens"), sub: () => t("Comprimir e redimensionar fotos") },
   { id: "metadata", icon: "tag", label: () => t("Metadados"), sub: () => t("Ver e limpar dados pessoais dos arquivos") },
 ];
@@ -282,10 +282,12 @@ function buildConvert() {
   const tabs = seg([["format", t("Formato")], ["audio", t("Extrair áudio")], ["frames", t("Quadros")]], "format", (v) => switchTab(v));
   tabs.classList.add("tabs-seg");
   // shared single file box (switches kind per tab)
-  const boxMedia = fileBox({ kind: "media", hint: t("Vídeo ou áudio"), folders: true, onChange: (items) => { folderUpdate(items); loadTargets(); } });
+  const boxMedia = fileBox({ kind: "convert", hint: t("Vídeo, áudio ou imagem (PNG, JPG, WebP, AVIF, HEIC, GIF…)"), folders: true, onChange: (items) => { folderUpdate(items); loadTargets(); } });
+  const boxAudio = fileBox({ kind: "media", hint: t("Vídeo ou áudio"), folders: true, onChange: folderUpdate });
   const boxVideo = fileBox({ kind: "video", hint: t("Vídeos"), folders: true, onChange: folderUpdate });
   const target = select([["mp4", "MP4"]], "mp4");
-  const fmtCard = card(field(t("Converter para"), t("Áudio já no formato pedido é copiado sem perda."), target));
+  const fmtHint = h("div", { class: "hint" }, t("Áudio já no formato pedido é copiado sem perda."));
+  const fmtCard = card(h("div", { class: "field" }, h("div", { class: "lbl" }, t("Converter para")), fmtHint, h("div", { class: "ctl" }, target)));
   const wav = toggle(t("WAV (sem perda)"), true), mp3 = toggle(t("MP3 320 kbps"), false);
   const audioCard = card(field(t("Formatos de áudio"), t("A faixa de áudio dos vídeos vira arquivo separado."), wav, mp3));
   const interval = h("input", { type: "number", min: 0.1, max: 60, step: 0.1, value: 1 });
@@ -297,6 +299,9 @@ function buildConvert() {
   async function loadTargets() {
     if (tabs.value !== "format") return;
     const kinds = boxMedia.items.map((i) => i.kind);
+    const imagesOnly = kinds.length > 0 && kinds.every((k) => k === "image");
+    fmtHint.textContent = imagesOnly ? t("Imagens em qualidade alta; a transparência é mantida onde o formato aceita (JPG fica com fundo branco).")
+      : kinds.includes("image") ? t("Converta imagens separadas de vídeos e áudios.") : t("Áudio já no formato pedido é copiado sem perda.");
     const opts = await api.convert_targets(kinds);
     const old = target.value;
     target.replaceChildren(...opts.map(([v, l]) => h("option", { value: v }, l)));
@@ -304,19 +309,19 @@ function buildConvert() {
   }
   function switchTab(v) {
     const mode = v;
-    body.replaceChildren(mode === "frames" ? boxVideo : boxMedia, mode === "format" ? fmtCard : mode === "audio" ? audioCard : frameCard);
+    body.replaceChildren(mode === "frames" ? boxVideo : mode === "audio" ? boxAudio : boxMedia, mode === "format" ? fmtCard : mode === "audio" ? audioCard : frameCard);
     go.lastChild.textContent = mode === "format" ? t("Converter") : mode === "audio" ? t("Extrair áudio") : t("Extrair quadros");
     if (mode === "format") loadTargets();
   }
   go.onclick = () => {
     const mode = tabs.value;
-    const box = mode === "frames" ? boxVideo : boxMedia;
+    const box = mode === "frames" ? boxVideo : mode === "audio" ? boxAudio : boxMedia;
     const files = box.items.map((i) => i.path);
     submit(go, () => api.submit_convert(files, mode, { target: target.value, wav: wav.input.checked, mp3: mp3.input.checked, interval: interval.value, frame_format: fmtSeg.value }, folder.value), () => box.clear());
   };
   const el = h("div", { class: "page stack" }, head(def), h("div", null, tabs), body, folder, runbar(go, t("Nada é regravado por cima: se o nome já existir, o Fita cria (2), (3)…")));
   switchTab("format");
-  return { el, get box() { return tabs.value === "frames" ? boxVideo : boxMedia; } };
+  return { el, get box() { return tabs.value === "frames" ? boxVideo : tabs.value === "audio" ? boxAudio : boxMedia; } };
 }
 
 function buildImages() {

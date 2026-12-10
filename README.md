@@ -18,7 +18,7 @@
 - **Download** videos, audio and photos from YouTube, Instagram, Facebook, X, TikTok and hundreds of other sites.
 - **Transcribe** video and audio to Markdown with timestamps, offline, with Whisper large-v3-turbo (fast on NVIDIA GPUs).
 - **Compress** videos with a measured quality score (VMAF), or to a target size in MB.
-- **Convert** audio and video between common formats (MP3, WAV, M4A, OGG, Opus, FLAC, MP4, MKV, MOV, WEBM, GIF).
+- **Convert** audio and video between common formats (MP3, WAV, M4A, OGG, Opus, FLAC, MP4, MKV, MOV, WEBM, GIF) and images (JPG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO; HEIC in).
 - **Compress images** (JPG, PNG, WebP, AVIF, HEIC…) and strip hidden metadata such as GPS location.
 - **Extract** audio tracks and video frames.
 
@@ -46,7 +46,7 @@ The first time you open Fita, a **setup assistant** checks your PC and shows wha
 | **Download** | Paste one or many links — even messy text like a list of browser tabs; Fita picks out the links, cleans tracking junk and removes duplicates. Modes: video + audio, audio only (MP3, M4A, Opus, WAV) or video only, with quality choice. Instagram works **with the link only, no login**: reels, videos, photos and full carousels at original size and aspect ratio; a profile link saves the profile picture. **Full profile (Instagram only, optional):** turn it on, log in once in a Fita window, and a profile link saves everything into a folder named after the account: the profile picture at full size plus `Posts`, `Reels`, `Tagged`, `Highlights` (one folder per highlight) and `All`. Fita browses the profile like a person at a human pace and stops at the first sign of rate limiting. Facebook: videos, reels and public photos/posts. |
 | **Transcribe** | Video or audio (or a whole folder) to Markdown with timestamps and low-confidence passages flagged. Offline, Whisper large-v3-turbo, fast on NVIDIA. |
 | **Compress video** | By quality level (1 = least loss … 5 = smallest file) **or to a final size in MB** that is respected (constant-bitrate encoding, one automatic retry if it overshoots, video copied untouched when it already fits). Preview estimate and a VMAF score at the end. Codecs: AV1 (smallest, CPU), H.265 and H.264 (fast, NVIDIA GPU). |
-| **Convert** | *Format* (audio and video; MKV → MP4 is instant and lossless when the video is already H.264/H.265), *Extract audio* (WAV / MP3) and *Frames* (a picture every 0.1–60 s as JPG, WebP or AVIF). Nothing is overwritten. |
+| **Convert** | *Format* (audio and video; MKV → MP4 is instant and lossless when the video is already H.264/H.265; images to JPG, PNG, WebP, lossless WebP, AVIF, GIF, BMP, TIFF or ICO, keeping transparency and GIF animation where the format allows), *Extract audio* (WAV / MP3) and *Frames* (a picture every 0.1–60 s as JPG, WebP or AVIF). Nothing is overwritten. |
 | **Images** | Compresses photos, keeping the format or converting to WebP/AVIF, with an optional maximum width. Keeps the original if the result would not be smaller. |
 | **Metadata** | Shows the hidden data inside a file (GPS, camera, author, dates, software) and saves a clean copy without re-encoding. |
 | **Activity** | One queue for everything: *In progress / Queued / Finished*, with cancel and "show in folder". |

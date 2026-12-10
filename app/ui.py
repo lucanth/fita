@@ -27,7 +27,7 @@ import metadata
 import updater
 from i18n import tr
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 WEB = Path(__file__).with_name("web")
 VIDEO_EXT, AUDIO_EXT = backend.VIDEO_EXTENSIONS, backend.AUDIO_EXTENSIONS
 IMAGE_EXT = images.IMAGE_EXTENSIONS
@@ -268,7 +268,8 @@ class Api:
         if mode == "folder":
             result = self._window.create_file_dialog(webview.FileDialog.FOLDER)
         else:
-            patterns = {"media": VIDEO_EXT | AUDIO_EXT, "video": VIDEO_EXT, "image": IMAGE_EXT}.get(kind)
+            patterns = {"media": VIDEO_EXT | AUDIO_EXT, "video": VIDEO_EXT, "image": IMAGE_EXT,
+                        "convert": VIDEO_EXT | AUDIO_EXT | IMAGE_EXT}.get(kind)
             types = (tr("Arquivos compatíveis") + " (" + ";".join(f"*{e}" for e in sorted(patterns)) + ")",
                      tr("Todos os arquivos") + " (*.*)") if patterns else (tr("Todos os arquivos") + " (*.*)",)
             result = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=types)
@@ -285,7 +286,8 @@ class Api:
         return self._dialog("folder")
 
     def file_info(self, paths, kind):
-        wanted = {"media": {"video", "audio"}, "video": {"video"}, "image": {"image"}, "any": None}[kind]
+        wanted = {"media": {"video", "audio"}, "video": {"video"}, "image": {"image"},
+                  "convert": {"video", "audio", "image"}, "any": None}[kind]
         found = []
         for raw in paths:
             path = Path(raw)
@@ -330,6 +332,8 @@ class Api:
             pass
 
     def convert_targets(self, kinds):
+        if kinds and all(k == "image" for k in kinds):
+            return list(images.CONVERT_TARGETS.items())
         kind = "audio" if kinds and all(k == "audio" for k in kinds) else "video"
         return list(converter.targets_for(kind).items())
 
@@ -484,9 +488,20 @@ class Api:
     def submit_convert(self, files, mode, options, folder):
         if not files:
             return {"error": tr("Adicione arquivos e marque pelo menos uma tarefa.")}
+        folder = Path(folder)
+        if mode == "format" and options["target"] in images.CONVERT_TARGETS:
+            sources = [Path(f) for f in files]
+            if any(kind_of(p) != "image" for p in sources):
+                return {"error": tr("Converta imagens separadas de vídeos e áudios.")}
+            if any(p.suffix.lower() in (".heic", ".heif") for p in sources) and (needs := self._needs(["base"])):
+                return needs  # HEIC is decoded by FFmpeg
+            for path in sources:
+                self._add_image_convert(path, options["target"], folder)
+            return {"count": len(sources)}
+        if mode == "format" and any(kind_of(Path(f)) == "image" for f in files):
+            return {"error": tr("Converta imagens separadas de vídeos e áudios.")}
         if (needs := self._needs(["base"])):
             return needs
-        folder = Path(folder)
         if mode == "format":
             target = options["target"]
             for raw in files:
@@ -523,6 +538,14 @@ class Api:
             unit["outputs"] = [str(destination)]
             return description
         self._engine.add("convert", source.name, run, lane="work", detail=target.upper(), folder=folder)
+
+    def _add_image_convert(self, source, target, folder):
+        def run(unit):
+            destination, note = images.convert(source, folder, target)
+            unit["outputs"] = [str(destination)]
+            return f"{backend.human_size(source.stat().st_size)} → {backend.human_size(destination.stat().st_size)} · {note}"
+        label = images.CONVERT_TARGETS[target].split(" ·")[0]
+        self._engine.add("convert", source.name, run, lane="work", detail=label, folder=folder)
 
     def submit_images(self, files, options, folder):
         if not files:
@@ -658,11 +681,37 @@ def window_chrome(hwnd):
         pass
 
 
+def fresh_interface():
+    """Never show an old copy of the interface after an update.
+
+    The WebView profile is persistent since 1.2.2 (it keeps the Instagram session), so its HTTP cache survives
+    between runs. pywebview sets Cache-Control on app/web files, but bottle.static_file returns its own
+    response and the header is lost: WebView2 then reused a stale app.js (seen 10/12/2026). Fix both ways:
+    the header is put back, and the HTTP cache (not cookies or storage) is dropped when app/web changes."""
+    import bottle
+    import shutil
+    original = bottle.static_file
+    if not getattr(original, "_fita", False):
+        def static_file(*args, **kwargs):
+            response = original(*args, **kwargs)
+            response.set_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            return response
+        static_file._fita = True
+        bottle.static_file = static_file
+    stamp = f"{VERSION}:" + str(max((f.stat().st_mtime_ns for f in WEB.rglob("*") if f.is_file()), default=0))
+    if i18n.load_settings().get("web_stamp") != stamp:
+        profile = instagram_full.data_dir() / "EBWebView" / "Default"
+        for name in ("Cache", "Code Cache"):
+            shutil.rmtree(profile / name, ignore_errors=True)
+        i18n.save_setting("web_stamp", stamp)
+
+
 def main():
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Fita.App")
     components.apply_tool_paths(backend)
     import webview
     from webview.dom import DOMEventHandler
+    fresh_interface()
     api = Api()
     window = webview.create_window("Fita", url=str(WEB / "index.html"), js_api=api, width=1180, height=760,
                                    min_size=(940, 600), background_color="#0A1114")

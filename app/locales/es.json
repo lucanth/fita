@@ -123,7 +123,6 @@
  "Formato do áudio": "Formato del audio",
  "Formato não suportado.": "Formato no compatible.",
  "Formatos de áudio": "Formatos de audio",
- "Formatos, áudio e quadros de um vídeo": "Formatos, audio y fotogramas de un vídeo",
  "Forte": "Fuerte",
  "Foto do Facebook": "Foto de Facebook",
  "Foto {fbid}": "Foto {fbid}",
@@ -369,5 +368,14 @@
  "{posts} posts · {reels} reels · {tagged} marcados · {highlights} destaques": "{posts} publicaciones · {reels} reels · {tagged} etiquetadas · {highlights} destacadas",
  "Abrindo o destaque {done} de {total}…": "Abriendo la destacada {done} de {total}…",
  "{label}: {count} itens…": "{label}: {count} elementos…",
- "Abrindo post {done} de {total}…": "Abriendo publicación {done} de {total}…"
+ "Abrindo post {done} de {total}…": "Abriendo publicación {done} de {total}…",
+ " · animação mantida": " · animación conservada",
+ "Converta imagens separadas de vídeos e áudios.": "Convierte las imágenes por separado de los vídeos y audios.",
+ "ICO · ícone": "ICO · icono",
+ "Imagens em qualidade alta; a transparência é mantida onde o formato aceita (JPG fica com fundo branco).": "Imágenes en calidad alta; la transparencia se conserva donde el formato la admite (JPG queda con fondo blanco).",
+ "PNG · sem perda": "PNG · sin pérdida",
+ "TIFF · sem perda": "TIFF · sin pérdida",
+ "Vídeo, áudio e imagem em outros formatos; áudio e quadros de um vídeo": "Vídeo, audio e imagen a otros formatos; audio y fotogramas de un vídeo",
+ "Vídeo, áudio ou imagem (PNG, JPG, WebP, AVIF, HEIC, GIF…)": "Vídeo, audio o imagen (PNG, JPG, WebP, AVIF, HEIC, GIF…)",
+ "WebP · sem perda": "WebP · sin pérdida"
 }
