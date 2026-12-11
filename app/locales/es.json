@@ -377,5 +377,8 @@
  "TIFF · sem perda": "TIFF · sin pérdida",
  "Vídeo, áudio e imagem em outros formatos; áudio e quadros de um vídeo": "Vídeo, audio e imagen a otros formatos; audio y fotogramas de un vídeo",
  "Vídeo, áudio ou imagem (PNG, JPG, WebP, AVIF, HEIC, GIF…)": "Vídeo, audio o imagen (PNG, JPG, WebP, AVIF, HEIC, GIF…)",
- "WebP · sem perda": "WebP · sin pérdida"
+ "WebP · sem perda": "WebP · sin pérdida",
+ "Este link já está baixando ou na fila.": "Este enlace ya se está descargando o está en la cola.",
+ "O download parou de responder por 3 minutos e foi interrompido. Tente de novo.": "La descarga dejó de responder durante 3 minutos y se detuvo. Inténtalo de nuevo.",
+ "Preparando…": "Preparando…"
 }

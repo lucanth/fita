@@ -193,10 +193,11 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height:
 
 /* activity cards */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.acard { padding: 16px; display: grid; gap: 10px; transition: border-color .18s, transform .18s var(--ease); animation: enter .24s var(--ease); }
+.acard { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; overflow: hidden; transition: border-color .18s, transform .18s var(--ease); animation: enter .24s var(--ease); }
 .acard:hover { border-color: var(--line-2); transform: translateY(-1px); }
 .acard.running { border-color: var(--accent-line); }
-.acard .top { display: flex; align-items: center; gap: 10px; }
+.acard .top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.acard .chip { flex: none; }
 .acard .kico { width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
 .acard .kico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .acard .ttl { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }

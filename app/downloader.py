@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from threading import Thread
 
 import backend
@@ -19,6 +20,9 @@ QUALITIES = {"best": tr("Melhor disponível"), "2160": "4K (2160p)", "1440": "14
              "720": "720p", "480": "480p", "360": "360p"}
 AUDIO_FORMATS = {"mp3": "MP3 320 kbps", "m4a": "M4A (AAC)", "opus": "Opus", "wav": "WAV"}
 PROGRESS = "FITA|"
+# yt-dlp silent this long (no output line, no error text) is treated as stuck and stopped. Large downloads
+# print progress every second, so only a hung extraction (JS challenge, dead connection) hits it.
+STALL_SECONDS = 180
 # Full links, plus bare links of the common sites ("instagram.com/p/..." pasted without https://).
 URL = re.compile(r"(?:https?://|(?<![\w./])(?:www\.|m\.)?(?:instagram\.com|youtube\.com|youtu\.be|facebook\.com|"
                  r"fb\.watch|x\.com|twitter\.com|tiktok\.com|vm\.tiktok\.com)/)[^\s|<>\"'\]\[(){}]+", re.IGNORECASE)
@@ -85,7 +89,7 @@ def command(url, options, folder):
     if options.playlist:
         template = "%(playlist_title|Lista).60B/%(playlist_index|0)03d - " + template
     return [
-        str(YTDLP), "--ignore-config", "--no-colors", "--newline", "--progress", "--no-simulate", "--no-mtime", "--no-part",
+        str(YTDLP), "--ignore-config", "--encoding", "utf-8", "--no-colors", "--newline", "--progress", "--no-simulate", "--no-mtime", "--no-part",
         "--windows-filenames", "--ffmpeg-location", str(backend.FFMPEG),
         "--yes-playlist" if options.playlist else "--no-playlist",
         "--progress-template",
@@ -125,6 +129,21 @@ def friendly_error(lines):
             return message
     errors = [line.removeprefix("ERROR: ") for line in lines if line.startswith("ERROR")]
     return (errors[-1] if errors else (lines[-1] if lines else tr("Falha no download.")))[:300]
+
+
+def kill_tree(process):
+    """Stop yt-dlp and what it started (its PyInstaller child, Node/Deno for YouTube's JS challenge)."""
+    try:
+        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True, timeout=15,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if process.poll() is None:
+        process.kill()
+    try:
+        process.wait(10)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def strip_audio(path, stop):
@@ -220,8 +239,11 @@ def fetch(url, options, folder, stop, emit):
         process = subprocess.Popen(command(url, options, folder), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=errors, env=environment, creationflags=subprocess.CREATE_NO_WINDOW)
 
+        activity = {"at": time.monotonic(), "errors": 0}
+
         def read():
             for raw in process.stdout:
+                activity["at"] = time.monotonic()
                 line = raw.decode("utf-8", errors="replace").strip()
                 if line.startswith(PROGRESS):
                     done, total, guess, speed, eta = (line[len(PROGRESS):].split("|") + [""] * 5)[:5]
@@ -240,11 +262,17 @@ def fetch(url, options, folder, stop, emit):
 
         reader = Thread(target=read, daemon=True)
         reader.start()
+        emit("stage", tr("Preparando…"))
         while process.poll() is None:
             if stop.wait(0.2):
-                process.kill()
-                process.wait()
+                kill_tree(process)
                 raise backend.Cancelled
+            size = os.fstat(errors.fileno()).st_size
+            if size != activity["errors"]:
+                activity["errors"], activity["at"] = size, time.monotonic()
+            if time.monotonic() - activity["at"] > STALL_SECONDS:
+                kill_tree(process)
+                raise RuntimeError(tr("O download parou de responder por 3 minutos e foi interrompido. Tente de novo."))
         reader.join(5)
         if process.returncode:
             errors.seek(0)

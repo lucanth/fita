@@ -9,6 +9,7 @@ from threading import Condition, Event, Lock, Thread
 import ctypes
 import itertools
 import json
+import re
 import os
 import subprocess
 import sys
@@ -27,7 +28,7 @@ import metadata
 import updater
 from i18n import tr
 
-VERSION = "1.2.3"
+VERSION = "1.2.4"
 WEB = Path(__file__).with_name("web")
 VIDEO_EXT, AUDIO_EXT = backend.VIDEO_EXTENSIONS, backend.AUDIO_EXTENSIONS
 IMAGE_EXT = images.IMAGE_EXTENSIONS
@@ -55,6 +56,15 @@ def human_speed(speed):
 
 # ---------------------------------------------------------------- job engine
 
+YOUTUBE_ID = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})", re.IGNORECASE)
+
+
+def link_key(url):
+    """Same video, same key: youtu.be/ID, watch?v=ID and shorts/ID are one download."""
+    match = YOUTUBE_ID.search(url)
+    return "yt:" + match.group(1) if match else url.rstrip("/").lower()
+
+
 class Engine:
     LANES = {"net": 3, "work": 1}
 
@@ -68,8 +78,8 @@ class Engine:
             for _ in range(count):
                 Thread(target=self.worker, args=(lane,), daemon=True).start()
 
-    def add(self, kind, title, run, *, lane="work", detail="", comp=None, batch=None, stop=None, folder=None):
-        unit = {"id": next(self.ids), "kind": kind, "title": title, "detail": detail, "status": "queued",
+    def add(self, kind, title, run, *, lane="work", detail="", comp=None, batch=None, stop=None, folder=None, key=None):
+        unit = {"id": next(self.ids), "kind": kind, "title": title, "detail": detail, "status": "queued", "key": key,
                 "progress": None, "message": "", "outputs": [], "comp": comp, "lane": lane, "batch": batch,
                 "run": run, "stop": stop or Event(), "folder": str(folder) if folder else ""}
         with self.wake:
@@ -120,6 +130,10 @@ class Engine:
             if u["status"] == "running":
                 u["status"] = "done"
             u["progress"] = 1.0 if u["status"] == "done" else u["progress"]
+
+    def active_keys(self):
+        with self.lock:
+            return {u["key"] for u in self.units if u["key"] and u["status"] in ("queued", "running")}
 
     def snapshot(self):
         with self.lock:
@@ -353,12 +367,21 @@ class Api:
                                           audio_format=options["audio_format"], compatible=bool(options["compatible"]),
                                           playlist=bool(options["playlist"]))
         full = bool(options.get("ig_full"))
+        # The same link twice at once writes the same file: the second copy failed or sat there (fixed 11/12/2026).
+        busy = self._engine.active_keys()
+        added = 0
         for url in urls:
+            if link_key(url) in busy:
+                continue
+            busy.add(link_key(url))
+            added += 1
             if full and instagram.is_instagram(url) and instagram.is_profile(url):
                 self._add_ig_full(url, Path(folder))
             else:
                 self._add_download(url, opts, Path(folder))
-        return {"count": len(urls)}
+        if not added:
+            return {"error": tr("Este link já está baixando ou na fila.")}
+        return {"count": added}
 
     # ---- Instagram full profile (uses the Fita Instagram session only when the option is on)
     def ig_status(self):
@@ -389,7 +412,7 @@ class Api:
             unit["outputs"] = [str(root)]
             size = sum(f.stat().st_size for f in set(files) if f.is_file())
             return tr("Pronto · {human_size}", human_size=backend.human_size(size)) + f" · {counts}"
-        self._engine.add("download", url, run, lane="net", detail="instagram.com", folder=folder)
+        self._engine.add("download", url, run, lane="net", detail="instagram.com", folder=folder, key=link_key(url))
 
     def _add_download(self, url, opts, folder):
         def run(unit):
@@ -411,7 +434,7 @@ class Api:
             size = sum(f.stat().st_size for f in files if f.is_file())
             text = tr("Pronto · {human_size}", human_size=backend.human_size(size))
             return text if len(files) == 1 else tr("{label} · {count} arquivos", label=text, count=len(files))
-        self._engine.add("download", url, run, lane="net", detail=downloader_site(url), folder=folder)
+        self._engine.add("download", url, run, lane="net", detail=downloader_site(url), folder=folder, key=link_key(url))
 
     def _units_for_jobs(self, kind, jobs, options, batch, share_stop=False):
         """Create one engine unit per backend job; units of a batch run together (one Whisper load)."""

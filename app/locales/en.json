@@ -377,5 +377,8 @@
  "TIFF · sem perda": "TIFF · lossless",
  "Vídeo, áudio e imagem em outros formatos; áudio e quadros de um vídeo": "Video, audio and images to other formats; audio and frames from a video",
  "Vídeo, áudio ou imagem (PNG, JPG, WebP, AVIF, HEIC, GIF…)": "Video, audio or image (PNG, JPG, WebP, AVIF, HEIC, GIF…)",
- "WebP · sem perda": "WebP · lossless"
+ "WebP · sem perda": "WebP · lossless",
+ "Este link já está baixando ou na fila.": "This link is already downloading or queued.",
+ "O download parou de responder por 3 minutos e foi interrompido. Tente de novo.": "The download stopped responding for 3 minutes and was stopped. Try again.",
+ "Preparando…": "Preparing…"
 }
