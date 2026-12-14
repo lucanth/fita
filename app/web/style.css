@@ -290,3 +290,12 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height:
 .tb-body { display: none; padding: 0 20px 4px 86px; border-top: 1px solid var(--line); }
 .tblock.on .tb-body { display: block; }
 .tb-body .field:last-child { border-bottom: 0; }
+
+/* Baixar: Paste button in the link box corner and the right-click menu */
+.linkbox { position: relative; }
+.linkbox textarea { padding-right: 104px; }
+.linkbox .paste { position: absolute; top: 24px; right: 24px; gap: 6px; }
+.ctxmenu { position: fixed; z-index: 50; min-width: 150px; padding: 5px; border-radius: 12px; background: #101d22; border: 1px solid var(--line-2); box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
+.ctxmenu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 11px; border: 0; background: none; border-radius: 8px; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.ctxmenu button:hover, .ctxmenu button:focus-visible { background: var(--hover); outline: none; }
+.ctxmenu svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

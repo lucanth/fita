@@ -23,6 +23,7 @@ const h = (tag, props, ...kids) => {
   return el;
 };
 const ICONS = {
+  clipboard: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
   music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
@@ -215,14 +216,46 @@ function buildDownload() {
   const folder = folderRow(CFG.download.folder);
   const go = primary(t("Baixar"), "download");
   go.onclick = () => submit(go, () => api.submit_download(links.value, { mode: mode.value, quality: quality.value, audio_format: audioFmt.value, compatible: compat.input.checked, playlist: playlist.input.checked, ig_full: igFull.input.checked }, folder.value), () => { links.value = ""; });
+  // Paste: a button on the link box and a right-click menu, both read the clipboard through Python.
+  const pasteIn = async () => {
+    const text = ((await api.clipboard_text()) || "").trim();
+    if (!text) { toast(t("A área de transferência está vazia.")); return; }
+    const at = links.selectionStart ?? links.value.length, end = links.selectionEnd ?? at;
+    const before = links.value.slice(0, at), after = links.value.slice(end);
+    const glue = before && !/\s$/.test(before) ? "\n" : "";
+    links.value = before + glue + text + (after && !/^\s/.test(after) ? "\n" : "") + after;
+    links.focus();
+    const pos = (before + glue + text).length;
+    links.setSelectionRange(pos, pos);
+  };
+  const pasteBtn = h("button", { class: "btn sm paste", type: "button", title: t("Colar o que foi copiado por último") }, svg("clipboard"), h("span", null, t("Colar")));
+  pasteBtn.onclick = pasteIn;
+  links.addEventListener("contextmenu", (e) => { e.preventDefault(); contextMenu(e.clientX, e.clientY, [[t("Colar"), "clipboard", pasteIn]]); });
   const el = h("div", { class: "page stack" }, head(def),
-    h("div", { class: "card", style: "padding:14px" }, links),
+    h("div", { class: "card linkbox", style: "padding:14px" }, links, pasteBtn),
     card(field(t("O que baixar"), null, mode), qualityField, audioField,
       field(t("Compatível com tudo"), t("Converte para H.264 + AAC quando precisar, para abrir em qualquer aparelho"), compat),
       field(t("Playlist inteira"), t("Se o link for de uma playlist, baixa todos os vídeos"), playlist),
       h("div", null, field(t("Perfil completo (só Instagram)"), t("Com o link de um perfil, baixa posts, reels, marcados, destaques e a foto de perfil em alta, cada um na sua subpasta dentro de uma pasta com o @. Usa a sua sessão do Instagram só com esta opção ligada."), igFull), igRow)),
     folder, runbar(go, t("Instagram: posts, reels, carrosséis e foto de perfil sem login; perfil completo com a opção acima.")));
   return { el, dropText: (txt) => { links.value = (links.value.trim() + "\n" + txt).trim(); }, show: () => links.focus() };
+}
+
+// Small right-click menu at the pointer; closes on any click, Escape, scroll or resize.
+function contextMenu(x, y, items) {
+  document.querySelectorAll(".ctxmenu").forEach((m) => m.remove());
+  const m = h("div", { class: "ctxmenu", role: "menu" }, items.map(([label, ic, run]) =>
+    h("button", { type: "button", role: "menuitem", onclick: () => { close(); run(); } }, svg(ic), h("span", null, label))));
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 8) + "px";
+  m.style.top = Math.min(y, innerHeight - r.height - 8) + "px";
+  const close = () => { m.remove(); removeEventListener("mousedown", outside, true); removeEventListener("keydown", esc, true); removeEventListener("blur", close); removeEventListener("resize", close); document.removeEventListener("scroll", close, true); };
+  const outside = (e) => { if (!m.contains(e.target)) close(); };
+  const esc = (e) => { if (e.key === "Escape") close(); };
+  addEventListener("mousedown", outside, true); addEventListener("keydown", esc, true); addEventListener("blur", close); addEventListener("resize", close);
+  document.addEventListener("scroll", close, true);
+  m.querySelector("button").focus();
 }
 
 // Expandable task block: click the header to select it; selected blocks open their options.
