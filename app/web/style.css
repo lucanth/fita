@@ -163,7 +163,6 @@ main { position: relative; overflow-y: auto; overflow-x: hidden; padding: 30px 3
 .field .ctl { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
 .field.col { grid-template-columns: 1fr; }
 .field.col .ctl { grid-column: 1; grid-row: auto; justify-content: stretch; }
-.field .ctl.wrap { flex-wrap: wrap; justify-content: flex-start; gap: 8px 22px; }
 .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 99px; background: rgba(0, 0, 0, .22); border: 1px solid var(--line); }
 .seg button { height: 28px; padding: 0 14px; border: 0; background: none; border-radius: 99px; color: var(--text-2); font-weight: 600; font-size: 12.5px; transition: background .16s var(--ease), color .16s; white-space: nowrap; }
 .seg button:hover { color: var(--text); }
@@ -266,3 +265,28 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height:
 .upd-x { width: 30px; align-self: stretch; background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; }
 .upd-x:hover { color: var(--text); }
 .upd-main:hover { background: rgba(118, 229, 186, .08); }
+
+/* Home: expandable task blocks (click the header to pick a task; picked tasks open their options) */
+.stack.tight { gap: 10px; }
+.sect { display: flex; align-items: baseline; gap: 10px; padding: 4px 2px 0; font-weight: 600; }
+.sect span { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.tblock { overflow: hidden; transition: border-color .18s var(--ease), background .18s var(--ease); }
+.tblock.on { border-color: var(--accent-line); background: var(--panel-2); }
+.tb-head { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 18px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--r); }
+.tb-head:hover { background: var(--hover); }
+.tb-head:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
+.tb-tick { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--line-2); display: grid; place-items: center; flex: none; transition: background .16s, border-color .16s; }
+.tb-tick svg { width: 13px; height: 13px; fill: none; stroke: var(--accent-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .16s; }
+.tblock.on .tb-tick { background: var(--accent); border-color: var(--accent); }
+.tblock.on .tb-tick svg { opacity: 1; }
+.tb-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--panel-2); color: var(--text-2); flex: none; }
+.tblock.on .tb-ico { background: var(--accent-soft); color: var(--accent-2); }
+.tb-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tb-txt { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.tb-txt span { color: var(--muted); font-size: 12.5px; }
+.tb-sum { color: var(--accent-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.tb-chev svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); display: block; }
+.tblock.on .tb-chev svg { transform: rotate(180deg); }
+.tb-body { display: none; padding: 0 20px 4px 86px; border-top: 1px solid var(--line); }
+.tblock.on .tb-body { display: block; }
+.tb-body .field:last-child { border-bottom: 0; }

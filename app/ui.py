@@ -235,7 +235,7 @@ class Api:
             i18n.save_setting("setup_done", True)
         return {
             "version": VERSION, "language": language, "translations": table, "first_run": first,
-            "missing_required": bool(components.missing(["base"])), "start_page": "download",
+            "missing_required": bool(components.missing(["base"])), "start_page": "home",
             "open_files": self._open_files, "languages_ui": LANGUAGE_UI,
             "languages": [["auto", tr("Detectar")], ["pt", tr("Português")], ["en", tr("Inglês")], ["es", tr("Espanhol")]],
             "download": {"folder": str(downloads_folder() / "Fita"),
@@ -244,6 +244,8 @@ class Api:
             "compress": {"codec": "hevc_nvenc" if components.nvidia_present() else "av1",
                          "codecs": [[k, v[0]] for k, v in backend.CODECS.items()],
                          "levels": [list(backend.LEVELS[i]) for i in range(1, 6)]},
+            "home": {"audio_formats": [[k, k.upper() if k != "opus" else "Opus", label]
+                                       for k, (label, _) in converter.AUDIO_TARGETS.items()]},
             "convert": {"frame_formats": [["jpg", "JPG"], ["webp", "WebP"], ["avif", "AVIF"]]},
             "images": {"outputs": list(images.OUTPUTS.items()),
                        "qualities": [[k, v[0]] for k, v in images.QUALITIES.items()],
@@ -283,7 +285,7 @@ class Api:
             result = self._window.create_file_dialog(webview.FileDialog.FOLDER)
         else:
             patterns = {"media": VIDEO_EXT | AUDIO_EXT, "video": VIDEO_EXT, "image": IMAGE_EXT,
-                        "convert": VIDEO_EXT | AUDIO_EXT | IMAGE_EXT}.get(kind)
+                        "convert": VIDEO_EXT | IMAGE_EXT}.get(kind)
             types = (tr("Arquivos compatíveis") + " (" + ";".join(f"*{e}" for e in sorted(patterns)) + ")",
                      tr("Todos os arquivos") + " (*.*)") if patterns else (tr("Todos os arquivos") + " (*.*)",)
             result = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=types)
@@ -301,7 +303,7 @@ class Api:
 
     def file_info(self, paths, kind):
         wanted = {"media": {"video", "audio"}, "video": {"video"}, "image": {"image"},
-                  "convert": {"video", "audio", "image"}, "any": None}[kind]
+                  "convert": {"video", "image"}, "any": None}[kind]
         found = []
         for raw in paths:
             path = Path(raw)
@@ -348,8 +350,8 @@ class Api:
     def convert_targets(self, kinds):
         if kinds and all(k == "image" for k in kinds):
             return list(images.CONVERT_TARGETS.items())
-        kind = "audio" if kinds and all(k == "audio" for k in kinds) else "video"
-        return list(converter.targets_for(kind).items())
+        # Audio lives on the Home page (Uto, 14/12/2026: nothing on Home is repeated on another page).
+        return list(converter.VIDEO_TARGETS.items())
 
     # ---- requirements
     def _needs(self, groups):
@@ -501,10 +503,10 @@ class Api:
         jobs, _ = backend.plan_jobs(sources, output, actions, kinds)
         return jobs
 
-    def submit_transcribe(self, files, options, folder):
-        """Transcrever page: the tasks ticked (transcript, frames, audio, compression) queued for every file,
-        each in its own subfolder of the chosen folder, like the original Fita screen (back 14/12/2026)."""
-        tasks = [a for a in ("md", "frames", "wav", "mp3", "compress") if a in (options.get("tasks") or ["md"])]
+    def submit_home(self, files, options, folder):
+        """Home page: transcript, frames and audio queued for every file, each in its own subfolder of the
+        chosen folder (Transcrições, Quadros, Áudio), like the original Fita screen (Uto, 14/12/2026)."""
+        tasks = [a for a in ("md", "frames", "audio") if a in (options.get("tasks") or [])]
         if not files or not tasks:
             return {"error": tr("Adicione arquivos e marque pelo menos uma tarefa.")}
         need = components.missing(["base", "transcription"] if "md" in tasks else ["base"])
@@ -522,22 +524,31 @@ class Api:
                     raise ValueError
             except (InvalidOperation, ValueError):
                 return {"error": tr("Escolha um intervalo entre 0,1 e 60 segundos.")}
-        try:
-            jobs = self._plan(files, folder, tasks)
-        except ValueError as error:
-            return {"error": str(error)}
+        audio_format = options.get("audio_format", "mp3")
+        if "audio" in tasks and audio_format not in converter.AUDIO_TARGETS:
+            return {"error": tr("Formato de áudio desconhecido.")}
+        jobs = []
+        if any(t in tasks for t in ("md", "frames")):
+            try:
+                jobs = self._plan(files, folder, [t for t in ("md", "frames") if t in tasks])
+            except ValueError as error:
+                if "audio" not in tasks:
+                    return {"error": str(error)}
         opts = backend.Options(language=options.get("language", "auto"), device="cpu" if options.get("cpu") else "auto",
-                               interval=interval, frame_format=options.get("frame_format", "jpg"),
-                               compression=backend.Compression(codec=options.get("codec") or backend.Compression().codec))
+                               interval=interval, frame_format=options.get("frame_format", "jpg"))
         transcripts = [job for job in jobs if job.action == "md"]
         if transcripts:
             self._units_for_jobs("transcribe", transcripts, opts, f"t{next(self._engine.ids)}", share_stop=True)
         for job in jobs:
-            if job.action == "compress":
-                self._units_for_jobs("compress", [job], opts, f"c{next(self._engine.ids)}")
-            elif job.action != "md":
+            if job.action == "frames":
                 self._units_for_jobs("convert", [job], opts, f"m{next(self._engine.ids)}")
-        return {"count": len(jobs)}
+        count = len(jobs)
+        if "audio" in tasks:
+            for raw in files:
+                if kind_of(Path(raw)) in ("video", "audio"):
+                    self._add_convert(Path(raw), audio_format, Path(folder) / tr("Áudio"))
+                    count += 1
+        return {"count": count} if count else {"error": tr("Nenhuma tarefa se aplica aos arquivos. Quadros e compressão exigem vídeo.")}
 
     def submit_compress(self, files, compression, folder):
         if not files:
@@ -558,10 +569,8 @@ class Api:
     def submit_convert(self, files, mode, options, folder):
         if not files:
             return {"error": tr("Adicione arquivos e marque pelo menos uma tarefa.")}
-        # Every task saves in its own subfolder of the chosen folder (format -> Convertidos; audio and frames
-        # get Áudio and Quadros from plan_jobs), like the original Fita screen (Uto, 14/12/2026).
-        root = Path(folder)
-        folder = root / tr("Convertidos") if mode == "format" else root
+        # Own subfolder of the chosen folder, like every task (Uto, 14/12/2026). Audio and frames: Home page.
+        folder = Path(folder) / tr("Convertidos")
         if mode == "format" and options["target"] in images.CONVERT_TARGETS:
             sources = [Path(f) for f in files]
             if any(kind_of(p) != "image" for p in sources):
@@ -580,24 +589,7 @@ class Api:
             for raw in files:
                 self._add_convert(Path(raw), target, folder)
             return {"count": len(files)}
-        if mode == "audio":
-            actions = [a for a in ("wav", "mp3") if options.get(a)]
-            if not actions:
-                return {"error": tr("Marque pelo menos um formato de áudio.")}
-            opts = backend.Options()
-            planned = self._plan(files, folder, actions)
-        else:
-            try:
-                interval = Decimal(str(options["interval"]).replace(",", "."))
-                if not Decimal("0.1") <= interval <= Decimal("60"):
-                    raise ValueError
-            except (InvalidOperation, ValueError):
-                return {"error": tr("Escolha um intervalo entre 0,1 e 60 segundos.")}
-            opts = backend.Options(interval=interval, frame_format=options["frame_format"])
-            planned = self._plan(files, folder, ["frames"])
-        for job in planned:
-            self._units_for_jobs("convert", [job], opts, f"m{next(self._engine.ids)}")
-        return {"count": len(planned)}
+        return {"error": tr("Use a página Início para extrair áudio ou quadros.")}
 
     def _add_convert(self, source, target, folder):
         def run(unit):
