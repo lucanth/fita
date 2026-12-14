@@ -28,7 +28,7 @@ import metadata
 import updater
 from i18n import tr
 
-VERSION = "1.2.4"
+VERSION = "1.2.5"
 WEB = Path(__file__).with_name("web")
 VIDEO_EXT, AUDIO_EXT = backend.VIDEO_EXTENSIONS, backend.AUDIO_EXTENSIONS
 IMAGE_EXT = images.IMAGE_EXTENSIONS
