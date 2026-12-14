@@ -422,6 +422,46 @@ def browse(session, harvest, url, page, stop, emit, label):
     return data
 
 
+def profile_picture(url, folder, session, stop, emit):
+    """Profile link (option off) with the Fita session: the original picture, up to 1080 px. Logged out,
+    Instagram only serves 150 px, which the Uto refused (14/12/2026: "sempre em HD"). Returns the file or
+    None when there is no session or the page gave no HD picture."""
+    user = instagram.username(url)
+    emit("title", tr("@{user} · foto de perfil", user=user))
+    emit("progress", None)
+    emit("stage", tr("Conferindo a sessão do Instagram…"))
+    if not session.status()["logged"]:
+        session.close()
+        return None
+    harvest = Harvest(user)
+    session.show_offscreen()
+    try:
+        emit("stage", tr("Abrindo o perfil…"))
+        session.goto(f"{SITE}{user}/", stop)
+        for _ in range(3):
+            data = session.collect(stop)
+            harvest.add(data.get("pre", []) + data.get("cap", []), "page:profile")
+            if harvest.picture:
+                break
+            session.wait(stop, SCROLL_PAUSE)
+    finally:
+        session.close()
+    log(f"picture only: {'hd ' + str(harvest.picture_size) if harvest.picture else 'none'}")
+    if not harvest.picture:
+        return None
+    emit("stage", tr("Baixando a foto de perfil…"))
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{instagram.safe(user)} (foto de perfil).jpg"
+    number = 2
+    while target.exists():
+        target = folder / f"{instagram.safe(user)} (foto de perfil) ({number}).jpg"
+        number += 1
+    fetch_to(harvest.picture, target, stop)
+    emit("progress", 1.0)
+    return target
+
+
 def download(url, folder, session, stop, emit):
     user = instagram.username(url)
     emit("title", tr("@{user} · perfil completo", user=user))

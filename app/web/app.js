@@ -166,7 +166,7 @@ async function submit(button, call, after) {
 // ------------------------------------------------------------------ pages
 const PAGE_DEFS = [
   { id: "download", icon: "download", label: () => t("Baixar"), sub: () => t("Vídeos, fotos e áudio a partir de um link") },
-  { id: "transcribe", icon: "audio", label: () => t("Transcrever"), sub: () => t("Fala em texto, sem internet") },
+  { id: "transcribe", icon: "audio", label: () => t("Transcrever"), sub: () => t("Fala em texto, quadros e áudio em fila, sem internet") },
   { id: "compress", icon: "compress", label: () => t("Comprimir vídeo"), sub: () => t("Arquivo menor, imagem praticamente igual") },
   { id: "convert", icon: "convert", label: () => t("Converter"), sub: () => t("Vídeo, áudio e imagem em outros formatos; áudio e quadros de um vídeo") },
   { id: "images", icon: "image", label: () => t("Imagens"), sub: () => t("Comprimir e redimensionar fotos") },
@@ -228,10 +228,30 @@ function buildTranscribe() {
   const lang = select(CFG.languages, "auto");
   const cpu = toggle(null, false);
   const go = primary(t("Transcrever"), "audio");
-  go.onclick = () => submit(go, () => api.submit_transcribe(box.items.map((i) => i.path), { language: lang.value, cpu: cpu.input.checked }, folder.value), () => box.clear());
-  const el = h("div", { class: "page stack" }, head(def), box,
-    card(field(t("Idioma da fala"), t("Detectar funciona bem na maioria dos casos"), lang), field(t("Usar só a CPU"), t("Mais lento; use se a placa de vídeo estiver ocupada"), cpu)),
+  // Tasks queued for every file, each in its own subfolder (the original Fita screen; back 14/12/2026).
+  const sync = () => {
+    mdOpts.forEach((f) => f.classList.toggle("hidden", !tMd.input.checked));
+    frameOpts.forEach((f) => f.classList.toggle("hidden", !tFrames.input.checked));
+    const n = [tMd, tFrames, tWav, tMp3, tComp].filter((x) => x.input.checked).length;
+    go.lastChild.textContent = n === 1 && tMd.input.checked ? t("Transcrever") : t("Começar");
+  };
+  const tMd = toggle(t("Transcrição"), true, sync), tFrames = toggle(t("Quadros"), false, sync);
+  const tWav = toggle(t("WAV (sem perda)"), false, sync), tMp3 = toggle(t("MP3 320 kbps"), false, sync);
+  const tComp = toggle(t("Comprimir"), false, sync);
+  const interval = h("input", { type: "number", min: 0.1, max: 60, step: 0.1, value: 1 });
+  const fmtSeg = seg(CFG.convert.frame_formats, "jpg");
+  const mdOpts = [field(t("Idioma da fala"), t("Detectar funciona bem na maioria dos casos"), lang), field(t("Usar só a CPU"), t("Mais lento; use se a placa de vídeo estiver ocupada"), cpu)];
+  const frameOpts = [field(t("Um quadro a cada"), t("Entre 0,1 e 60 segundos."), interval, h("span", { style: "color:var(--muted)" }, t("segundos"))),
+    field(t("Formato das imagens"), t("JPG: máxima qualidade e compatibilidade. WebP e AVIF geram arquivos bem menores."), fmtSeg)];
+  const tasksField = field(t("Tarefas"), t("Rodam em fila para cada arquivo. Cada uma salva numa subpasta: Transcrições, Quadros, Áudio, Comprimidos."), tMd, tFrames, tWav, tMp3, tComp);
+  tasksField.classList.add("col"); tasksField.querySelector(".ctl").classList.add("wrap");
+  go.onclick = () => {
+    const tasks = [["md", tMd], ["frames", tFrames], ["wav", tWav], ["mp3", tMp3], ["compress", tComp]].filter(([, x]) => x.input.checked).map(([k]) => k);
+    submit(go, () => api.submit_transcribe(box.items.map((i) => i.path), { tasks, language: lang.value, cpu: cpu.input.checked, interval: interval.value, frame_format: fmtSeg.value, codec: CFG.compress.codec }, folder.value), () => box.clear());
+  };
+  const el = h("div", { class: "page stack" }, head(def), box, card(tasksField, ...mdOpts, ...frameOpts),
     folder, runbar(go, t("Roda localmente. Nada é enviado para a internet.")));
+  sync();
   return { el, box };
 }
 
@@ -277,7 +297,7 @@ function buildCompress() {
 function buildConvert() {
   const def = PAGE_DEFS[3];
   const folder = folderRow("");
-  const folderUpdate = (items) => items.length && api.default_folder("Fita - Convertidos", items[0].path).then(folder.suggest);
+  const folderUpdate = (items) => items.length && api.default_folder("Fita - Resultados", items[0].path).then(folder.suggest);
   const sub = { format: null, audio: null, frames: null };
   const tabs = seg([["format", t("Formato")], ["audio", t("Extrair áudio")], ["frames", t("Quadros")]], "format", (v) => switchTab(v));
   tabs.classList.add("tabs-seg");
@@ -327,7 +347,7 @@ function buildConvert() {
 function buildImages() {
   const def = PAGE_DEFS[4];
   const folder = folderRow("");
-  const box = fileBox({ kind: "image", hint: t("JPG, PNG, WebP, AVIF, HEIC, GIF, TIFF…"), folders: true, onChange: (items) => items.length && api.default_folder("Fita - Imagens", items[0].path).then(folder.suggest) });
+  const box = fileBox({ kind: "image", hint: t("JPG, PNG, WebP, AVIF, HEIC, GIF, TIFF…"), folders: true, onChange: (items) => items.length && api.default_folder("Fita - Resultados", items[0].path).then(folder.suggest) });
   const out = select(CFG.images.outputs, "keep");
   const quality = seg(CFG.images.qualities, "balanced");
   const width = select(CFG.images.widths, "0");
@@ -357,7 +377,7 @@ function buildMetadata() {
           h("div", { class: "mscroll" }, h("table", { class: "mtable selectable" }, rows.rows.map((r) => h("tr", { class: r[3] ? "personal" : "" }, h("td", null, r[0] + " · " + r[1]), h("td", null, r[2]))))));
       } catch (e) { view.replaceChildren(h("div", { class: "empty" }, String(e.message || e))); }
     },
-    onChange: (items) => { items.length && api.default_folder("Fita - Sem metadados", items[0].path).then(folder.suggest); if (!items.length) view.classList.add("hidden"); } });
+    onChange: (items) => { items.length && api.default_folder("Fita - Resultados", items[0].path).then(folder.suggest); if (!items.length) view.classList.add("hidden"); } });
   const keep = toggle(null, true);
   const go = primary(t("Limpar metadados"), "tag");
   go.onclick = () => submit(go, () => api.submit_metadata(box.items.map((i) => i.path), { keep_orientation: keep.input.checked }, folder.value), () => box.clear());

@@ -163,6 +163,7 @@ main { position: relative; overflow-y: auto; overflow-x: hidden; padding: 30px 3
 .field .ctl { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
 .field.col { grid-template-columns: 1fr; }
 .field.col .ctl { grid-column: 1; grid-row: auto; justify-content: stretch; }
+.field .ctl.wrap { flex-wrap: wrap; justify-content: flex-start; gap: 8px 22px; }
 .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 99px; background: rgba(0, 0, 0, .22); border: 1px solid var(--line); }
 .seg button { height: 28px; padding: 0 14px; border: 0; background: none; border-radius: 99px; color: var(--text-2); font-weight: 600; font-size: 12.5px; transition: background .16s var(--ease), color .16s; white-space: nowrap; }
 .seg button:hover { color: var(--text); }

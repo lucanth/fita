@@ -377,6 +377,8 @@ class Api:
             added += 1
             if full and instagram.is_instagram(url) and instagram.is_profile(url):
                 self._add_ig_full(url, Path(folder))
+            elif instagram.is_instagram(url) and instagram.is_profile(url):
+                self._add_ig_picture(url, Path(folder))
             else:
                 self._add_download(url, opts, Path(folder))
         if not added:
@@ -412,6 +414,32 @@ class Api:
             unit["outputs"] = [str(root)]
             size = sum(f.stat().st_size for f in set(files) if f.is_file())
             return tr("Pronto · {human_size}", human_size=backend.human_size(size)) + f" · {counts}"
+        self._engine.add("download", url, run, lane="net", detail="instagram.com", folder=folder, key=link_key(url))
+
+    def _add_ig_picture(self, url, folder):
+        """Profile link: the original picture through the Fita session when logged in; logged out, Instagram
+        gives 150 px only, so the result says how to get HD (Uto: always HD, 14/12/2026)."""
+        def run(unit):
+            def emit(kind, value):
+                if kind == "title":
+                    unit["title"] = value
+                elif kind == "progress":
+                    unit["progress"] = value
+                elif kind == "stage":
+                    unit["message"] = value
+            target = None
+            try:
+                target = instagram_full.profile_picture(url, folder, self._ig, unit["stop"], emit)
+            except backend.Cancelled:
+                raise
+            except Exception as error:
+                instagram_full.log(f"picture only failed: {error!r}")
+            note = ""
+            if target is None:
+                target = instagram.download_profile_picture(url, folder, unit["stop"], emit)[0]
+                note = " · " + tr("sem login o Instagram só dá a foto pequena: entre no Instagram (página Baixar) para a original")
+            unit["outputs"] = [str(target)]
+            return tr("Pronto · {human_size}", human_size=backend.human_size(target.stat().st_size)) + note
         self._engine.add("download", url, run, lane="net", detail="instagram.com", folder=folder, key=link_key(url))
 
     def _add_download(self, url, opts, folder):
@@ -474,22 +502,41 @@ class Api:
         return jobs
 
     def submit_transcribe(self, files, options, folder):
-        if not files:
+        """Transcrever page: the tasks ticked (transcript, frames, audio, compression) queued for every file,
+        each in its own subfolder of the chosen folder, like the original Fita screen (back 14/12/2026)."""
+        tasks = [a for a in ("md", "frames", "wav", "mp3", "compress") if a in (options.get("tasks") or ["md"])]
+        if not files or not tasks:
             return {"error": tr("Adicione arquivos e marque pelo menos uma tarefa.")}
-        need = components.missing(["base", "transcription"])
-        if components.nvidia_present() and not components.installed("gpu") \
+        need = components.missing(["base", "transcription"] if "md" in tasks else ["base"])
+        if "md" in tasks and components.nvidia_present() and not components.installed("gpu") \
                 and not i18n.load_settings().get("gpu_asked") and not options.get("cpu"):
             i18n.save_setting("gpu_asked", True)
             need.append("gpu")
         if need:
             return {"needs": need}
+        interval = Decimal("1")
+        if "frames" in tasks:
+            try:
+                interval = Decimal(str(options.get("interval", "1")).replace(",", "."))
+                if not Decimal("0.1") <= interval <= Decimal("60"):
+                    raise ValueError
+            except (InvalidOperation, ValueError):
+                return {"error": tr("Escolha um intervalo entre 0,1 e 60 segundos.")}
         try:
-            jobs = self._plan(files, folder, ["md"])
+            jobs = self._plan(files, folder, tasks)
         except ValueError as error:
             return {"error": str(error)}
-        opts = backend.Options(language=options["language"], device="cpu" if options["cpu"] else "auto")
-        batch = f"t{next(self._engine.ids)}"
-        self._units_for_jobs("transcribe", jobs, opts, batch, share_stop=True)
+        opts = backend.Options(language=options.get("language", "auto"), device="cpu" if options.get("cpu") else "auto",
+                               interval=interval, frame_format=options.get("frame_format", "jpg"),
+                               compression=backend.Compression(codec=options.get("codec") or backend.Compression().codec))
+        transcripts = [job for job in jobs if job.action == "md"]
+        if transcripts:
+            self._units_for_jobs("transcribe", transcripts, opts, f"t{next(self._engine.ids)}", share_stop=True)
+        for job in jobs:
+            if job.action == "compress":
+                self._units_for_jobs("compress", [job], opts, f"c{next(self._engine.ids)}")
+            elif job.action != "md":
+                self._units_for_jobs("convert", [job], opts, f"m{next(self._engine.ids)}")
         return {"count": len(jobs)}
 
     def submit_compress(self, files, compression, folder):
@@ -511,7 +558,10 @@ class Api:
     def submit_convert(self, files, mode, options, folder):
         if not files:
             return {"error": tr("Adicione arquivos e marque pelo menos uma tarefa.")}
-        folder = Path(folder)
+        # Every task saves in its own subfolder of the chosen folder (format -> Convertidos; audio and frames
+        # get Áudio and Quadros from plan_jobs), like the original Fita screen (Uto, 14/12/2026).
+        root = Path(folder)
+        folder = root / tr("Convertidos") if mode == "format" else root
         if mode == "format" and options["target"] in images.CONVERT_TARGETS:
             sources = [Path(f) for f in files]
             if any(kind_of(p) != "image" for p in sources):
@@ -575,7 +625,7 @@ class Api:
             return {"error": tr("Adicione arquivos e marque pelo menos uma tarefa.")}
         opts = images.ImageOptions(output=options["output"], quality=options["quality"],
                                    max_width=int(options["max_width"]), png_colors=bool(options["png_colors"]))
-        folder = Path(folder)
+        folder = Path(folder) / tr("Imagens")  # own subfolder, like Transcrições/Quadros
         for raw in files:
             path = Path(raw)
 
@@ -592,7 +642,7 @@ class Api:
             return {"error": tr("Adicione arquivos e marque pelo menos uma tarefa.")}
         if (needs := self._needs(["base"])):
             return needs
-        folder = Path(folder)
+        folder = Path(folder) / tr("Sem metadados")  # own subfolder, like Transcrições/Quadros
         for raw in files:
             path = Path(raw)
 
