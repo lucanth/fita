@@ -14,11 +14,11 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Fita Setup")]
 [assembly: AssemblyProduct("Fita")]
-[assembly: AssemblyVersion("1.2.6.0")]
+[assembly: AssemblyVersion("1.2.7.0")]
 
 static class Setup
 {
-    const string Version = "1.2.6";
+    const string Version = "1.2.7";
     const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Fita";
     static readonly string Lang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
 
