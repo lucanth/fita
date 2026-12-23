@@ -23,6 +23,10 @@ PROGRESS = "FITA|"
 # yt-dlp silent this long (no output line, no error text) is treated as stuck and stopped. Large downloads
 # print progress every second, so only a hung extraction (JS challenge, dead connection) hits it.
 STALL_SECONDS = 180
+# YouTube refuses (HTTP 403) the audio or video stream now and then; a new run gets fresh links and usually works.
+# Streams already complete stay in the parts folder and are reused by the next run.
+FORBIDDEN = "HTTP Error 403"
+RETRY_WAITS = (3, 8, 15)
 # Full links, plus bare links of the common sites ("instagram.com/p/..." pasted without https://).
 URL = re.compile(r"(?:https?://|(?<![\w./])(?:www\.|m\.)?(?:instagram\.com|youtube\.com|youtu\.be|facebook\.com|"
                  r"fb\.watch|x\.com|twitter\.com|tiktok\.com|vm\.tiktok\.com)/)[^\s|<>\"'\]\[(){}]+", re.IGNORECASE)
@@ -84,20 +88,20 @@ def format_args(options):
     return ["-f", selector, "--merge-output-format", "mp4/mkv"]
 
 
-def command(url, options, folder):
+def command(url, options, folder, parts):
     template = "%(title).90B [%(id)s].%(ext)s"
     if options.playlist:
         template = "%(playlist_title|Lista).60B/%(playlist_index|0)03d - " + template
     return [
-        str(YTDLP), "--ignore-config", "--encoding", "utf-8", "--no-colors", "--newline", "--progress", "--no-simulate", "--no-mtime", "--no-part",
+        str(YTDLP), "--ignore-config", "--encoding", "utf-8", "--no-colors", "--newline", "--progress", "--no-simulate", "--no-mtime",
         "--windows-filenames", "--ffmpeg-location", str(backend.FFMPEG),
         "--yes-playlist" if options.playlist else "--no-playlist",
         "--progress-template",
         f"download:{PROGRESS}%(progress.downloaded_bytes)s|%(progress.total_bytes)s|"
-        f"%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+        f"%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.vcodec)s",
         "--print", f"before_dl:TITLE|%(title)s",
         "--print", "after_move:FILE|%(filepath)s",
-        "-P", str(folder), "-o", template,
+        "-P", str(folder), "-P", f"temp:{parts}", "-o", template,
         *js_runtime_args(), *format_args(options),
         *(["--ignore-no-formats-error"] if instagram.is_instagram(url) else []), "--", url,
     ]
@@ -111,6 +115,7 @@ def friendly_error(lines):
         ("Private video", tr("Vídeo privado.")),
         ("Video unavailable", tr("Vídeo indisponível ou removido.")),
         ("This video is unavailable", tr("Vídeo indisponível ou removido.")),
+        (FORBIDDEN, tr("O site recusou o download (erro 403), mesmo tentando de novo. Tente mais tarde.")),
         ("HTTP Error 404", tr("Link não encontrado (404).")),
         ("HTTP Error 429", tr("O site limitou os downloads (muitas requisições). Tente de novo em alguns minutos.")),
         ("Requested format is not available", tr("Qualidade pedida não existe para este vídeo. Escolha \"Melhor disponível\".")),
@@ -228,15 +233,34 @@ def existing(path, folder):
     return path
 
 
+class Forbidden(RuntimeError):
+    """The site answered 403 for a stream: worth another run."""
+
+
 def fetch(url, options, folder, stop, emit):
     if not YTDLP.is_file():
         raise RuntimeError(tr("yt-dlp.exe não encontrado na pasta media."))
+    # Separate video/audio streams live here until merged: a failure leaves no soundless ".f137.mp4" behind, and
+    # an old leftover in the destination is not resumed (YouTube answers 416 when that file is already complete).
+    with tempfile.TemporaryDirectory(prefix=".fita-partes-", dir=folder, ignore_cleanup_errors=True) as parts:
+        for wait in RETRY_WAITS:
+            try:
+                return fetch_once(url, options, folder, parts, stop, emit)
+            except Forbidden:
+                emit("progress", None)
+                emit("stage", tr("O site recusou o download. Tentando de novo…"))
+                if stop.wait(wait):
+                    raise backend.Cancelled
+        return fetch_once(url, options, folder, parts, stop, emit)
+
+
+def fetch_once(url, options, folder, parts, stop, emit):
     files, tail = [], []
     with tempfile.TemporaryFile() as errors:
         # UTF-8 output: with the console code page, titles with symbols (｜, emoji) came back as "?" and the
         # printed path pointed to no file, so the H.264 step was skipped (fixed 07/12/2026).
         environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
-        process = subprocess.Popen(command(url, options, folder), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        process = subprocess.Popen(command(url, options, folder, parts), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=errors, env=environment, creationflags=subprocess.CREATE_NO_WINDOW)
 
         activity = {"at": time.monotonic(), "errors": 0}
@@ -246,15 +270,19 @@ def fetch(url, options, folder, stop, emit):
                 activity["at"] = time.monotonic()
                 line = raw.decode("utf-8", errors="replace").strip()
                 if line.startswith(PROGRESS):
-                    done, total, guess, speed, eta = (line[len(PROGRESS):].split("|") + [""] * 5)[:5]
+                    done, total, guess, speed, eta, vcodec = (line[len(PROGRESS):].split("|") + [""] * 6)[:6]
                     size = number(total) or number(guess)
+                    emit("audio", vcodec == "none")
                     emit("progress", min(1.0, number(done) / size) if size else None)
                     emit("speed", (number(speed), number(eta)))
+                    # Audio is the last stream, merging comes next. yt-dlp is quiet because of --print, so its
+                    # "[Merger]" line never reaches us.
+                    if vcodec == "none" and size and number(done) >= size:
+                        emit("stage", tr("Finalizando…"))
                 elif line.startswith("TITLE|"):
                     emit("title", line[6:])
                 elif line.startswith("FILE|"):
                     files.append(Path(line[5:]))
-                elif line.startswith(("[Merger]", "[ExtractAudio]", "[VideoConvertor]", "[FixupM3u8]")):
                     emit("stage", tr("Finalizando…"))
                 elif line:
                     tail.append(line)
@@ -278,7 +306,8 @@ def fetch(url, options, folder, stop, emit):
             errors.seek(0)
             lines = [line.strip() for line in errors.read(200_000).decode("utf-8", errors="replace").splitlines()
                      if line.strip() and not line.startswith("WARNING")]
-            raise RuntimeError(friendly_error(lines + tail))
+            error = Forbidden if any(FORBIDDEN in line for line in lines) else RuntimeError
+            raise error(friendly_error(lines + tail))
     files = [existing(path, folder) for path in files]
     if options.mode == "mute":
         for path in files:

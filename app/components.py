@@ -340,6 +340,10 @@ def _json(url):
         return json.load(response)
 
 
+class Cancelled(Exception):
+    """The user stopped a component install."""
+
+
 class Progress:
     """Aggregate byte progress across all files of one install and forward it as (fraction, text)."""
 

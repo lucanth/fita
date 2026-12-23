@@ -103,7 +103,12 @@ class Engine:
                              and u["batch"] == unit["batch"]]
                 for u in group:
                     u["status"] = "running"
-            self.execute(group)
+            try:
+                self.execute(group)
+            except Exception as error:  # a bug here must never kill the lane: the queue would freeze (23/12/2026)
+                for u in group:
+                    if u["status"] == "running":
+                        u["status"], u["message"] = "error", str(error) or error.__class__.__name__
 
     def execute(self, group):
         first = group[0]
@@ -471,15 +476,22 @@ class Api:
 
     def _add_download(self, url, opts, folder):
         def run(unit):
-            state = {"speed": ""}
+            state = {"speed": "", "audio": False}
 
             def emit(kind, value):
                 if kind == "title":
                     unit["title"] = value
+                elif kind == "audio":
+                    state["audio"] = value
                 elif kind == "progress":
                     unit["progress"] = value
-                    unit["message"] = (tr("Baixando {value:.0%}", value=value) if value is not None else tr("Baixando…")) \
-                        + state["speed"]
+                    if value is None:
+                        text = tr("Baixando…")
+                    elif state["audio"]:
+                        text = tr("Baixando áudio {value:.0%}", value=value)
+                    else:
+                        text = tr("Baixando {value:.0%}", value=value)
+                    unit["message"] = text + state["speed"]
                 elif kind == "speed":
                     state["speed"] = f" · {human_speed(value[0])}" if value[0] else ""
                 elif kind == "stage":
