@@ -127,7 +127,7 @@ def friendly_error(lines):
         ("No video could be found", tr("Este post não tem vídeo.")),
         ("There is no video in this post", tr("Este post não tem vídeo.")),
         ("IP address is blocked", tr("O site bloqueou o acesso a este post a partir do seu IP ou país.")),
-        (SIGN_IN, tr("O YouTube pediu login nesta conexão. Clique em Entrar no YouTube, na página Baixar, e tente de novo.")),
+        (SIGN_IN, tr("O YouTube está barrando downloads nesta conexão. Reinicie o modem ou tente mais tarde. Entrar no YouTube, na página Baixar, é opcional.")),
         ("login required", tr("O site pediu login para este conteúdo.")),
         ("Unable to resolve", tr("Sem internet ou site fora do ar.")),
         ("getaddrinfo failed", tr("Sem internet ou site fora do ar.")),

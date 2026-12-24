@@ -100,7 +100,7 @@ def main():
     downloader.YTDLP = Path(__file__)  # only has to exist
     downloader.kill_tree = lambda process: None
     logged, anonymous = FakeSession(COOKIES), FakeSession([])
-    ask = tr("O YouTube pediu login nesta conexão. Clique em Entrar no YouTube, na página Baixar, e tente de novo.")
+    ask = tr("O YouTube está barrando downloads nesta conexão. Reinicie o modem ou tente mais tarde. Entrar no YouTube, na página Baixar, é opcional.")
     refused = tr("O YouTube recusou mesmo com a sua conta. Saia e entre de novo na página Baixar, ou tente mais tarde.")
 
     for session in (anonymous, None):
