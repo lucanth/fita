@@ -45,6 +45,8 @@
     default_folder: async (name) => "C:\\Videos\\" + T(name),
     convert_targets: async () => [["mp4", T("MP4 · abre em tudo")], ["mkv", "MKV"], ["gif", T("GIF animado")]],
     read_metadata: async () => ({ rows: [["EXIF", "Make", "Apple", true], ["EXIF", "Model", "iPhone 14", true], ["File", "ImageSize", "4032x3024", false], ["GPS", "GPSLatitude", "-23.55", true]] }),
+    ig_status: async () => ({ logged: false }), ig_login: async () => true, ig_logout: async () => ({ logged: false }),
+    yt_status: async () => ({ logged: q.has("yt") }), yt_login: async () => true, yt_logout: async () => ({ logged: false }),
     submit_download: async () => ({ count: 1 }), cancel: async () => 1, cancel_all: async () => 1, clear_finished: async () => 1,
     set_language: async () => ({}), setup_done: async () => 1, setup_apply: async () => 1, set_use_system_ffmpeg: async () => 1, component_install: async () => ({}), component_remove: async () => ({}),
     estimate: async () => ({ text: "~38 MB (−62%) · VMAF 96" }), estimate_cancel: async () => 1,

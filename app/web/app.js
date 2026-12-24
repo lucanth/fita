@@ -210,6 +210,24 @@ function buildDownload() {
     igPoll = setInterval(async () => { await igRefresh(); if (igLogged) { clearInterval(igPoll); toast(t("Instagram conectado."), "ok"); } }, 4000);
   };
   const igFull = toggle(null, false, (on) => { igRow.classList.toggle("hidden", !on); if (on) igRefresh(); });
+  // YouTube account: always on screen, since some connections only download when signed in.
+  const ytState = h("span", null, t("Verificando a conta do YouTube…"));
+  const ytButton = h("button", { class: "btn sm", type: "button" }, t("Entrar no YouTube"));
+  const ytRow = h("div", { class: "yt-account", style: "display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px;color:var(--muted);font-size:12.5px" }, ytState, ytButton);
+  let ytLogged = false, ytPoll = null;
+  const ytRefresh = async () => {
+    const st = await api.yt_status();
+    ytLogged = !!(st && st.logged);
+    ytState.textContent = ytLogged ? t("Sessão do YouTube ativa no Fita") : t("YouTube sem conta: entre se ele pedir login para baixar");
+    ytButton.textContent = ytLogged ? t("Sair do YouTube") : t("Entrar no YouTube");
+  };
+  ytButton.onclick = async () => {
+    clearInterval(ytPoll);
+    if (ytLogged) { await api.yt_logout(); ytRefresh(); return; }
+    await api.yt_login();
+    toast(t("Faça o login na janela do YouTube e feche a janela quando terminar."));
+    ytPoll = setInterval(async () => { await ytRefresh(); if (ytLogged) { clearInterval(ytPoll); toast(t("YouTube conectado."), "ok"); } }, 4000);
+  };
   const qualityField = field(t("Qualidade do vídeo"), null, quality);
   const audioField = field(t("Formato do áudio"), null, audioFmt);
   audioField.classList.add("hidden");
@@ -233,12 +251,13 @@ function buildDownload() {
   links.addEventListener("contextmenu", (e) => { e.preventDefault(); contextMenu(e.clientX, e.clientY, [[t("Colar"), "clipboard", pasteIn]]); });
   const el = h("div", { class: "page stack" }, head(def),
     h("div", { class: "card linkbox", style: "padding:14px" }, links, pasteBtn),
+    ytRow,
     card(field(t("O que baixar"), null, mode), qualityField, audioField,
       field(t("Compatível com tudo"), t("Converte para H.264 + AAC quando precisar, para abrir em qualquer aparelho"), compat),
       field(t("Playlist inteira"), t("Se o link for de uma playlist, baixa todos os vídeos"), playlist),
       h("div", null, field(t("Perfil completo (só Instagram)"), t("Com o link de um perfil, baixa posts, reels, marcados, destaques e a foto de perfil em alta, cada um na sua subpasta dentro de uma pasta com o @. Usa a sua sessão do Instagram só com esta opção ligada."), igFull), igRow)),
     folder, runbar(go, t("Instagram: posts, reels, carrosséis e foto de perfil sem login; perfil completo com a opção acima.")));
-  return { el, dropText: (txt) => { links.value = (links.value.trim() + "\n" + txt).trim(); }, show: () => links.focus() };
+  return { el, dropText: (txt) => { links.value = (links.value.trim() + "\n" + txt).trim(); }, show: () => { links.focus(); ytRefresh(); } };
 }
 
 // Small right-click menu at the pointer; closes on any click, Escape, scroll or resize.

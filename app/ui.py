@@ -26,6 +26,7 @@ import instagram
 import instagram_full
 import metadata
 import updater
+import youtube
 from i18n import tr
 
 VERSION = "1.2.7"
@@ -209,6 +210,7 @@ class Api:
         self._open_files = [a for a in sys.argv[1:] if Path(a).exists()]
         self._update = None
         self._ig = None  # instagram_full.Session, set in main()
+        self._yt = None  # youtube.Session, set in main()
         if i18n.load_settings().get("check_updates", True):
             Thread(target=self._check_update, daemon=True).start()
 
@@ -428,6 +430,17 @@ class Api:
     def ig_logout(self):
         return self._ig.logout()
 
+    # ---- YouTube account (only used when YouTube asks for a sign-in)
+    def yt_status(self):
+        return self._yt.status()
+
+    def yt_login(self):
+        self._yt.open_login()
+        return True
+
+    def yt_logout(self):
+        return self._yt.logout()
+
     def _add_ig_full(self, url, folder):
         def run(unit):
             def emit(kind, value):
@@ -496,7 +509,7 @@ class Api:
                     state["speed"] = f" · {human_speed(value[0])}" if value[0] else ""
                 elif kind == "stage":
                     unit["message"] = value
-            files = downloader.download(url, opts, folder, unit["stop"], emit)
+            files = downloader.download(url, opts, folder, unit["stop"], emit, self._yt)
             unit["outputs"] = [str(f) for f in files]
             size = sum(f.stat().st_size for f in files if f.is_file())
             text = tr("Pronto · {human_size}", human_size=backend.human_size(size))
@@ -819,6 +832,7 @@ def main():
                                    min_size=(940, 600), background_color="#0A1114")
     api._window = window
     api._ig = instagram_full.Session(webview)
+    api._yt = youtube.Session(webview)
 
     def on_drop(event):
         paths = [f.get("pywebviewFullPath") for f in event["dataTransfer"].get("files", []) if f.get("pywebviewFullPath")]

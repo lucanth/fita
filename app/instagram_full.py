@@ -89,6 +89,36 @@ def log(text):
         pass
 
 
+def delete_cookies(window, domains, timeout=15):
+    """Delete the cookies of these domains only. The WebView2 profile is shared by every window of the app and
+    pywebview's clear_cookies() empties all of it. Returns True when done."""
+    from System import Action, Func, Type
+    from System.Collections.Generic import List
+    from System.Threading.Tasks import Task
+    from Microsoft.Web.WebView2.Core import CoreWebView2Cookie
+    form, done, ok = window.native, Event(), []
+
+    def start():
+        manager = form.webview.CoreWebView2.CookieManager
+
+        def remove(task):  # back on the UI thread, where cookies may be touched
+            try:
+                for cookie in list(task.Result):
+                    host = cookie.Domain.lstrip(".").lower()
+                    if any(host == d or host.endswith("." + d) for d in domains):
+                        manager.DeleteCookie(cookie)
+                ok.append(True)
+            finally:
+                done.set()
+        # An empty address lists the cookies of the whole profile.
+        manager.GetCookiesAsync("").ContinueWith(Action[Task[List[CoreWebView2Cookie]]](remove),
+                                                 form.browser.syncContextTaskScheduler)
+        return None
+    form.Invoke(Func[Type](start))
+    done.wait(timeout)
+    return bool(ok)
+
+
 class Blocked(RuntimeError):
     pass
 
@@ -185,11 +215,12 @@ class Session:
         return {"logged": bool(cookies.get("sessionid") and cookies.get("ds_user_id"))}
 
     def logout(self):
+        done = False
         try:
-            self._worker().clear_cookies()
+            done = delete_cookies(self._worker(), ("instagram.com",))
         finally:
             self.close()
-        return {"logged": False}
+        return {"logged": not done}
 
     # ---- browsing
     def js(self, script, stop, timeout=40):

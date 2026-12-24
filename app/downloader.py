@@ -27,6 +27,8 @@ STALL_SECONDS = 180
 # Streams already complete stay in the parts folder and are reused by the next run.
 FORBIDDEN = "HTTP Error 403"
 RETRY_WAITS = (3, 8, 15)
+# YouTube refuses some connections until a signed-in account is used ("confirm you're not a bot").
+SIGN_IN = "Sign in to confirm"
 # Full links, plus bare links of the common sites ("instagram.com/p/..." pasted without https://).
 URL = re.compile(r"(?:https?://|(?<![\w./])(?:www\.|m\.)?(?:instagram\.com|youtube\.com|youtu\.be|facebook\.com|"
                  r"fb\.watch|x\.com|twitter\.com|tiktok\.com|vm\.tiktok\.com)/)[^\s|<>\"'\]\[(){}]+", re.IGNORECASE)
@@ -88,7 +90,7 @@ def format_args(options):
     return ["-f", selector, "--merge-output-format", "mp4/mkv"]
 
 
-def command(url, options, folder, parts):
+def command(url, options, folder, parts, cookies=None):
     template = "%(title).90B [%(id)s].%(ext)s"
     if options.playlist:
         template = "%(playlist_title|Lista).60B/%(playlist_index|0)03d - " + template
@@ -103,6 +105,7 @@ def command(url, options, folder, parts):
         "--print", "after_move:FILE|%(filepath)s",
         "-P", str(folder), "-P", f"temp:{parts}", "-o", template,
         *js_runtime_args(), *format_args(options),
+        *(["--cookies", str(cookies)] if cookies else []),
         *(["--ignore-no-formats-error"] if instagram.is_instagram(url) else []), "--", url,
     ]
 
@@ -124,7 +127,7 @@ def friendly_error(lines):
         ("No video could be found", tr("Este post não tem vídeo.")),
         ("There is no video in this post", tr("Este post não tem vídeo.")),
         ("IP address is blocked", tr("O site bloqueou o acesso a este post a partir do seu IP ou país.")),
-        ("Sign in to confirm", tr("O YouTube pediu confirmação. Atualize o baixador e tente de novo.")),
+        (SIGN_IN, tr("O YouTube pediu login nesta conexão. Clique em Entrar no YouTube, na página Baixar, e tente de novo.")),
         ("login required", tr("O site pediu login para este conteúdo.")),
         ("Unable to resolve", tr("Sem internet ou site fora do ar.")),
         ("getaddrinfo failed", tr("Sem internet ou site fora do ar.")),
@@ -157,8 +160,9 @@ def strip_audio(path, stop):
     draft.replace(path)
 
 
-def download(url, options, folder, stop, emit):
-    """Download one link. emit(kind, value): 'title', 'progress' (0-1 or None), 'speed', 'stage'. Returns file list."""
+def download(url, options, folder, stop, emit, session=None):
+    """Download one link. emit(kind, value): 'title', 'progress' (0-1 or None), 'speed', 'stage'. Returns file list.
+    session (youtube.Session) is only used when YouTube asks for a sign-in."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     if instagram.is_instagram(url):
@@ -184,17 +188,17 @@ def download(url, options, folder, stop, emit):
             return download_media(url, options, folder, stop, emit)
         except RuntimeError:
             raise RuntimeError(tr("Nenhuma foto ou vídeo público encontrado neste post do Facebook.")) from None
-    return download_media(url, options, folder, stop, emit)
+    return download_media(url, options, folder, stop, emit, session)
 
 
-def download_media(url, options, folder, stop, emit):
+def download_media(url, options, folder, stop, emit, session=None):
     if options.mode != "audio":
-        files = fetch(url, options, folder, stop, emit)
+        files = fetch(url, options, folder, stop, emit, session)
         return [make_compatible(path, stop, emit) for path in files] if options.compatible else files
     import converter
     with tempfile.TemporaryDirectory(prefix=".fita-audio-", dir=folder) as staging:
         results = []
-        for path in fetch(url, options, Path(staging), stop, emit):
+        for path in fetch(url, options, Path(staging), stop, emit, session):
             emit("stage", tr("Convertendo para {upper}…", upper=options.audio_format.upper()))
             info = backend.probe(path)
             if not info or not info.audio:
@@ -237,30 +241,56 @@ class Forbidden(RuntimeError):
     """The site answered 403 for a stream: worth another run."""
 
 
-def fetch(url, options, folder, stop, emit):
+class NeedsLogin(RuntimeError):
+    """YouTube only answers to a signed-in account."""
+
+
+def fetch(url, options, folder, stop, emit, session=None):
     if not YTDLP.is_file():
         raise RuntimeError(tr("yt-dlp.exe não encontrado na pasta media."))
     # Separate video/audio streams live here until merged: a failure leaves no soundless ".f137.mp4" behind, and
     # an old leftover in the destination is not resumed (YouTube answers 416 when that file is already complete).
     with tempfile.TemporaryDirectory(prefix=".fita-partes-", dir=folder, ignore_cleanup_errors=True) as parts:
-        for wait in RETRY_WAITS:
+        try:
+            return fetch_retrying(url, options, folder, parts, stop, emit)
+        except NeedsLogin:
+            # Without an account first; the Fita session is used only when YouTube insists.
+            if session is None or not session.status().get("logged"):
+                raise
+        refused = tr("O YouTube recusou mesmo com a sua conta. Saia e entre de novo na página Baixar, ou tente mais tarde.")
+        # The cookie file lives in the system temp folder and goes away however this ends.
+        with tempfile.TemporaryDirectory(prefix="fita-yt-") as private:
+            cookies = Path(private) / "cookies.txt"
+            if not session.export_cookies(cookies):
+                raise NeedsLogin(refused)
+            if stop.is_set():
+                raise backend.Cancelled
+            emit("stage", tr("Tentando com a sua conta do YouTube…"))
             try:
-                return fetch_once(url, options, folder, parts, stop, emit)
-            except Forbidden:
-                emit("progress", None)
-                emit("stage", tr("O site recusou o download. Tentando de novo…"))
-                if stop.wait(wait):
-                    raise backend.Cancelled
-        return fetch_once(url, options, folder, parts, stop, emit)
+                return fetch_retrying(url, options, folder, parts, stop, emit, cookies)
+            except NeedsLogin:
+                raise NeedsLogin(refused) from None
 
 
-def fetch_once(url, options, folder, parts, stop, emit):
+def fetch_retrying(url, options, folder, parts, stop, emit, cookies=None):
+    for wait in RETRY_WAITS:
+        try:
+            return fetch_once(url, options, folder, parts, stop, emit, cookies)
+        except Forbidden:
+            emit("progress", None)
+            emit("stage", tr("O site recusou o download. Tentando de novo…"))
+            if stop.wait(wait):
+                raise backend.Cancelled
+    return fetch_once(url, options, folder, parts, stop, emit, cookies)
+
+
+def fetch_once(url, options, folder, parts, stop, emit, cookies=None):
     files, tail = [], []
     with tempfile.TemporaryFile() as errors:
         # UTF-8 output: with the console code page, titles with symbols (｜, emoji) came back as "?" and the
         # printed path pointed to no file, so the H.264 step was skipped (fixed 07/12/2026).
         environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
-        process = subprocess.Popen(command(url, options, folder, parts), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        process = subprocess.Popen(command(url, options, folder, parts, cookies), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=errors, env=environment, creationflags=subprocess.CREATE_NO_WINDOW)
 
         activity = {"at": time.monotonic(), "errors": 0}
@@ -306,7 +336,12 @@ def fetch_once(url, options, folder, parts, stop, emit):
             errors.seek(0)
             lines = [line.strip() for line in errors.read(200_000).decode("utf-8", errors="replace").splitlines()
                      if line.strip() and not line.startswith("WARNING")]
-            error = Forbidden if any(FORBIDDEN in line for line in lines) else RuntimeError
+            if any(FORBIDDEN in line for line in lines):
+                error = Forbidden
+            elif any(SIGN_IN.lower() in line.lower() for line in lines + tail):
+                error = NeedsLogin
+            else:
+                error = RuntimeError
             raise error(friendly_error(lines + tail))
     files = [existing(path, folder) for path in files]
     if options.mode == "mute":
